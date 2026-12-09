@@ -1,0 +1,732 @@
+{
+  "version": 1,
+  "stages": [
+    {
+      "id": "foundations",
+      "title": "Foundations"
+    },
+    {
+      "id": "linear",
+      "title": "Linear models"
+    },
+    {
+      "id": "neural",
+      "title": "Neural networks"
+    },
+    {
+      "id": "other",
+      "title": "Other methods"
+    },
+    {
+      "id": "practice",
+      "title": "In practice"
+    }
+  ],
+  "topics": [
+    {
+      "id": "what-is-ml",
+      "stage": "foundations",
+      "title": "What is machine learning?",
+      "summary": "Instead of writing the rules by hand, we give a program examples and let it adjust its own parameters until its outputs match. This course focuses on supervised classification: examples come with the right answer (a label), and the model learns to predict labels for new examples.",
+      "points": [
+        "A model is a function with adjustable parameters, such as weights.",
+        "Training means changing those parameters to make a loss (an error score) smaller.",
+        "The real goal is doing well on examples the model has never seen."
+      ],
+      "equations": [
+        {
+          "tex": "\\hat{y} = f_\\theta(\\mathbf{x})",
+          "caption": "A model f with parameters θ maps an input x to a prediction ŷ."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Watch a simple model learn",
+          "note": "Logistic regression on two well-separated groups.",
+          "settings": {
+            "preset": "blobs",
+            "model": "logreg",
+            "train": true
+          }
+        }
+      ],
+      "requires": []
+    },
+    {
+      "id": "data-and-splits",
+      "stage": "foundations",
+      "title": "Data, features and train/test splits",
+      "requires": [
+        "what-is-ml"
+      ],
+      "summary": "Each example is a row of numbers (features) plus a label. We hold some rows back as a test set so we can check how the model does on data it didn't train on.",
+      "points": [
+        "Features on very different scales can slow training down or let one feature dominate, so we often normalize them.",
+        "Normalizing must use statistics from the training rows only. Using the test rows leaks information.",
+        "A small training set makes results depend heavily on which rows ended up in it."
+      ],
+      "equations": [
+        {
+          "tex": "x'_j = \\frac{x_j - \\mu_j}{\\sigma_j}",
+          "caption": "Normalizing feature j with the training mean μ and standard deviation σ."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Half the data for training",
+          "note": "Change the seed a few times and watch test accuracy jump around.",
+          "settings": {
+            "preset": "circles",
+            "model": "knn",
+            "k": 3,
+            "split": 50
+          }
+        },
+        {
+          "label": "90% for training",
+          "note": "More training data, but a smaller, noisier test set.",
+          "settings": {
+            "preset": "circles",
+            "model": "knn",
+            "k": 3,
+            "split": 90
+          }
+        }
+      ]
+    },
+    {
+      "id": "loss-functions",
+      "stage": "foundations",
+      "title": "Loss functions",
+      "requires": [
+        "data-and-splits"
+      ],
+      "summary": "A loss turns 'how wrong is the model?' into a single number that training can make smaller. Classification usually uses cross-entropy; mean squared error is the usual choice for predicting numbers.",
+      "points": [
+        "Cross-entropy punishes confident wrong answers very heavily.",
+        "Hinge loss (used by SVMs) stops caring once a point is on the right side with enough margin.",
+        "The loss we train on and the score we report, such as accuracy, are often different things."
+      ],
+      "equations": [
+        {
+          "tex": "L_{\\text{CE}} = -\\sum_{k} y_k \\log p_k",
+          "caption": "Cross-entropy, with y one-hot and p the predicted probabilities."
+        },
+        {
+          "tex": "L_{\\text{MSE}} = \\frac{1}{K}\\sum_{k} (p_k - y_k)^2",
+          "caption": "Mean squared error."
+        },
+        {
+          "tex": "L_{\\text{hinge}} = \\max\\bigl(0,\\; 1 - t\\,(\\mathbf{w}\\cdot\\mathbf{x} + b)\\bigr)",
+          "caption": "Hinge loss, with t = ±1."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Cross-entropy",
+          "note": "XOR with one hidden layer.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              4
+            ],
+            "loss": "ce",
+            "train": true
+          }
+        },
+        {
+          "label": "Mean squared error",
+          "note": "Same network and seed. Compare the loss curves.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              4
+            ],
+            "loss": "mse",
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "gradient-descent",
+      "stage": "foundations",
+      "title": "Gradient descent",
+      "requires": [
+        "loss-functions"
+      ],
+      "summary": "The gradient points in the direction the loss grows fastest, so we take small steps the other way. The learning rate sets the step size.",
+      "points": [
+        "Too small a learning rate is slow; too large overshoots and can diverge.",
+        "Mini-batches estimate the gradient from a few rows at a time: noisier, but many more steps per epoch.",
+        "Adam adapts the step size for each parameter and is often a forgiving default."
+      ],
+      "equations": [
+        {
+          "tex": "\\theta \\leftarrow \\theta - \\eta\\, \\nabla_\\theta L",
+          "caption": "One gradient step with learning rate η."
+        },
+        {
+          "tex": "m \\leftarrow \\beta_1 m + (1-\\beta_1) g, \\quad v \\leftarrow \\beta_2 v + (1-\\beta_2) g^2",
+          "caption": "Adam keeps running averages of the gradient g and its square."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Small learning rate",
+          "note": "Plain SGD, lr 0.001: the boundary barely moves.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              4
+            ],
+            "opt": "sgd",
+            "lr": "0.001",
+            "train": true
+          }
+        },
+        {
+          "label": "Larger learning rate",
+          "note": "Plain SGD, lr 0.3.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              4
+            ],
+            "opt": "sgd",
+            "lr": "0.3",
+            "train": true
+          }
+        },
+        {
+          "label": "Adam",
+          "note": "Adam, lr 0.03.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              4
+            ],
+            "opt": "adam",
+            "lr": "0.03",
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "logistic-regression",
+      "stage": "linear",
+      "title": "Logistic regression",
+      "requires": [
+        "gradient-descent"
+      ],
+      "summary": "A weighted sum of the features, squashed by a sigmoid into a probability. It is the same as a neural network with no hidden layers, and its decision boundary is always a straight line (a flat plane in more dimensions).",
+      "points": [
+        "The weights say how much each feature pushes towards class 1.",
+        "The 0.5 threshold can be moved to trade one kind of mistake for the other.",
+        "For more than two classes, softmax gives one score per class."
+      ],
+      "equations": [
+        {
+          "tex": "p(y=1 \\mid \\mathbf{x}) = \\sigma(\\mathbf{w}\\cdot\\mathbf{x} + b), \\quad \\sigma(z) = \\frac{1}{1+e^{-z}}",
+          "caption": "The model."
+        },
+        {
+          "tex": "\\frac{\\partial L}{\\partial \\mathbf{w}} = (p - y)\\,\\mathbf{x}",
+          "caption": "Gradient of the log loss for one example: prediction minus target, times the input."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Where it works",
+          "note": "Two groups a straight line can separate.",
+          "settings": {
+            "preset": "blobs",
+            "model": "logreg",
+            "train": true
+          }
+        },
+        {
+          "label": "Where it can't",
+          "note": "No straight line separates XOR.",
+          "settings": {
+            "preset": "xor",
+            "model": "logreg",
+            "train": true
+          }
+        },
+        {
+          "label": "Three classes",
+          "note": "Iris, with softmax.",
+          "settings": {
+            "preset": "iris",
+            "model": "logreg",
+            "mc": "softmax",
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "svm",
+      "stage": "linear",
+      "title": "Support vector machines",
+      "requires": [
+        "loss-functions"
+      ],
+      "summary": "A linear SVM looks for the dividing line with the widest gap (margin) to the nearest points of each class. Only the points on or inside the margin, the support vectors, affect where the line ends up.",
+      "points": [
+        "C sets the trade-off: small C allows a wider margin with some mistakes; large C fights for every training point.",
+        "An SVM gives a score, not a probability.",
+        "Kernels (such as RBF) let SVMs draw curved boundaries. The trainer only has the linear version for now."
+      ],
+      "equations": [
+        {
+          "tex": "\\min_{\\mathbf{w},b}\\; \\tfrac{1}{2}\\lVert\\mathbf{w}\\rVert^2 + C\\sum_i \\max\\bigl(0,\\, 1 - t_i(\\mathbf{w}\\cdot\\mathbf{x}_i + b)\\bigr)",
+          "caption": "Soft-margin objective."
+        },
+        {
+          "tex": "\\text{margin width} = \\frac{2}{\\lVert \\mathbf{w} \\rVert}",
+          "caption": "Smaller weights mean a wider margin."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Small C",
+          "note": "Wide margin, more support vectors.",
+          "settings": {
+            "preset": "blobs",
+            "model": "svm",
+            "c": 0.01,
+            "train": true
+          }
+        },
+        {
+          "label": "Large C",
+          "note": "Narrow margin, few support vectors.",
+          "settings": {
+            "preset": "blobs",
+            "model": "svm",
+            "c": 100,
+            "train": true
+          }
+        },
+        {
+          "label": "A linear SVM on circles",
+          "note": "Why kernels exist.",
+          "settings": {
+            "preset": "circles",
+            "model": "svm",
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "perceptron",
+      "stage": "neural",
+      "title": "Neurons and the perceptron",
+      "requires": [
+        "logistic-regression"
+      ],
+      "summary": "An artificial neuron computes a weighted sum of its inputs plus a bias, then applies an activation function. One layer of them can only draw straight-line boundaries, which is why a single-layer perceptron cannot learn XOR.",
+      "points": [
+        "The bias shifts the boundary away from the origin.",
+        "Rosenblatt's perceptron (1958) used a step function and a simple update rule.",
+        "Stacking layers with non-linear activations removes the straight-line limit."
+      ],
+      "equations": [
+        {
+          "tex": "a = f\\Bigl(\\sum_j w_j x_j + b\\Bigr)",
+          "caption": "One neuron with activation f."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "No hidden layer on XOR",
+          "note": "Stuck at chance level, however long it trains.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 0,
+            "train": true
+          }
+        },
+        {
+          "label": "Add one hidden layer",
+          "note": "Two hidden neurons are enough in principle; four learn more reliably.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              4
+            ],
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "activation-functions",
+      "stage": "neural",
+      "title": "Activation functions",
+      "requires": [
+        "perceptron"
+      ],
+      "summary": "The non-linear function applied inside each neuron. Without it, any stack of layers collapses into a single linear model.",
+      "points": [
+        "Sigmoid and tanh saturate: for large inputs their slope is nearly zero, which slows learning in deep networks.",
+        "ReLU is cheap and doesn't saturate for positive inputs, but a neuron can get stuck outputting zero.",
+        "Leaky ReLU keeps a small slope for negative inputs to avoid stuck neurons.",
+        "Softmax is used on the output layer to turn scores into probabilities."
+      ],
+      "equations": [
+        {
+          "tex": "\\sigma(z) = \\frac{1}{1+e^{-z}}, \\quad \\sigma'(z) = \\sigma(z)\\bigl(1-\\sigma(z)\\bigr)",
+          "caption": "Sigmoid and its slope."
+        },
+        {
+          "tex": "\\tanh'(z) = 1 - \\tanh^2(z)",
+          "caption": "Tanh's slope."
+        },
+        {
+          "tex": "\\text{ReLU}(z) = \\max(0, z), \\quad \\text{Leaky}(z) = \\max(0.01z,\\, z)",
+          "caption": "ReLU and leaky ReLU."
+        },
+        {
+          "tex": "\\text{softmax}(\\mathbf{z})_k = \\frac{e^{z_k}}{\\sum_j e^{z_j}}",
+          "caption": "Softmax."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Sigmoid",
+          "note": "Circles, two hidden layers.",
+          "settings": {
+            "preset": "circles",
+            "model": "nn",
+            "layers": 2,
+            "neurons": [
+              6,
+              6
+            ],
+            "act": "sigmoid",
+            "train": true
+          }
+        },
+        {
+          "label": "Tanh",
+          "note": "Same network.",
+          "settings": {
+            "preset": "circles",
+            "model": "nn",
+            "layers": 2,
+            "neurons": [
+              6,
+              6
+            ],
+            "act": "tanh",
+            "train": true
+          }
+        },
+        {
+          "label": "ReLU",
+          "note": "Same network.",
+          "settings": {
+            "preset": "circles",
+            "model": "nn",
+            "layers": 2,
+            "neurons": [
+              6,
+              6
+            ],
+            "act": "relu",
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "neural-networks",
+      "stage": "neural",
+      "title": "Multilayer networks",
+      "requires": [
+        "activation-functions"
+      ],
+      "summary": "Layers of neurons where each layer's outputs are the next layer's inputs. Hidden layers learn their own features, letting the network draw curved boundaries.",
+      "points": [
+        "Width (neurons per layer) and depth (number of layers) both add capacity.",
+        "Weights start random. Different seeds can end in different solutions.",
+        "More capacity also means more room to overfit."
+      ],
+      "equations": [
+        {
+          "tex": "\\mathbf{a}^{(l)} = f\\bigl(W^{(l)} \\mathbf{a}^{(l-1)} + \\mathbf{b}^{(l)}\\bigr)",
+          "caption": "The forward pass, layer by layer."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "A small network on Spiral",
+          "note": "One layer of 4 neurons.",
+          "settings": {
+            "preset": "spiral",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              4
+            ],
+            "epochs": 1000,
+            "train": true
+          }
+        },
+        {
+          "label": "A bigger network on Spiral",
+          "note": "Two layers of 10 neurons.",
+          "settings": {
+            "preset": "spiral",
+            "model": "nn",
+            "layers": 2,
+            "neurons": [
+              10,
+              10
+            ],
+            "epochs": 1000,
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "backpropagation",
+      "stage": "neural",
+      "title": "Backpropagation",
+      "requires": [
+        "neural-networks",
+        "gradient-descent"
+      ],
+      "summary": "The chain rule, applied from the output back to the input, gives the gradient of the loss with respect to every weight in one backward pass. Gradient descent then uses those gradients to update the weights.",
+      "points": [
+        "Each layer's error signal δ is the next layer's δ passed back through the weights, times the local slope of the activation.",
+        "Slopes multiply as δ moves backwards, which is why saturating activations can make gradients vanish.",
+        "In the trainer, the edges' colour and thickness change each epoch as backprop updates the weights."
+      ],
+      "equations": [
+        {
+          "tex": "\\boldsymbol{\\delta}^{(L)} = \\mathbf{p} - \\mathbf{y}",
+          "caption": "Output error for softmax with cross-entropy."
+        },
+        {
+          "tex": "\\boldsymbol{\\delta}^{(l)} = \\bigl(W^{(l+1)}\\bigr)^{\\!\\top} \\boldsymbol{\\delta}^{(l+1)} \\odot f'\\bigl(\\mathbf{z}^{(l)}\\bigr)",
+          "caption": "Passing the error back one layer."
+        },
+        {
+          "tex": "\\frac{\\partial L}{\\partial W^{(l)}} = \\boldsymbol{\\delta}^{(l)} \\bigl(\\mathbf{a}^{(l-1)}\\bigr)^{\\!\\top}, \\quad \\frac{\\partial L}{\\partial \\mathbf{b}^{(l)}} = \\boldsymbol{\\delta}^{(l)}",
+          "caption": "Gradients for one layer's weights and biases."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Watch the weights change",
+          "note": "XOR, slow speed. Use 'Step 1 epoch' to go one update at a time.",
+          "settings": {
+            "preset": "xor",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              3
+            ],
+            "speed": 20,
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "knn",
+      "stage": "other",
+      "title": "K-nearest neighbours",
+      "requires": [
+        "data-and-splits"
+      ],
+      "summary": "To classify a point, find the k training points closest to it and take a vote. There is no training step; the model is the training data.",
+      "points": [
+        "Small k follows every quirk of the training data; large k smooths the boundary.",
+        "Distances depend on scale, so normalizing features matters a lot.",
+        "Each prediction compares against every training row, which gets slow on big data."
+      ],
+      "equations": [
+        {
+          "tex": "d(\\mathbf{x}, \\mathbf{x}') = \\sqrt{\\textstyle\\sum_j (x_j - x'_j)^2}",
+          "caption": "Euclidean distance."
+        },
+        {
+          "tex": "d(\\mathbf{x}, \\mathbf{x}') = \\textstyle\\sum_j \\lvert x_j - x'_j \\rvert",
+          "caption": "Manhattan distance."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "k = 1",
+          "note": "A jagged boundary that follows every point.",
+          "settings": {
+            "preset": "circles",
+            "model": "knn",
+            "k": 1
+          }
+        },
+        {
+          "label": "k = 25",
+          "note": "A much smoother boundary.",
+          "settings": {
+            "preset": "circles",
+            "model": "knn",
+            "k": 25
+          }
+        },
+        {
+          "label": "Without normalizing",
+          "note": "Iris with raw measurements in centimetres. Compare test accuracy with normalizing on.",
+          "settings": {
+            "preset": "iris",
+            "model": "knn",
+            "k": 5,
+            "normalize": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "pca",
+      "stage": "other",
+      "title": "Principal component analysis",
+      "requires": [
+        "data-and-splits"
+      ],
+      "summary": "PCA finds the directions in which the data spreads the most. Projecting onto the top two gives a 2D picture of data with many features.",
+      "points": [
+        "The directions are eigenvectors of the covariance matrix; the eigenvalues say how much spread each keeps.",
+        "The directions with the most spread are not always the ones that separate the classes.",
+        "Fit PCA on the training rows only, after normalizing."
+      ],
+      "equations": [
+        {
+          "tex": "\\Sigma = \\frac{1}{n-1} X_c^{\\top} X_c",
+          "caption": "Covariance of the centred data."
+        },
+        {
+          "tex": "\\Sigma\\,\\mathbf{v}_k = \\lambda_k \\mathbf{v}_k, \\qquad \\text{kept} = \\frac{\\lambda_1 + \\lambda_2}{\\sum_k \\lambda_k}",
+          "caption": "Components and the share of spread they keep."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Iris in PCA view",
+          "note": "Four features shown in two dimensions.",
+          "settings": {
+            "preset": "iris",
+            "model": "knn",
+            "k": 5,
+            "pca": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "overfitting",
+      "stage": "practice",
+      "title": "Overfitting and regularization",
+      "requires": [
+        "neural-networks"
+      ],
+      "summary": "A model overfits when it learns the noise in its training data: training loss keeps falling while test loss stalls or rises. Regularization makes simpler solutions easier to reach.",
+      "points": [
+        "Watch the gap between the train and test loss curves.",
+        "Less capacity, more data, stopping early and L2 penalties all help.",
+        "An L2 penalty pulls weights towards zero."
+      ],
+      "equations": [
+        {
+          "tex": "L_{\\text{total}} = L_{\\text{data}} + \\frac{\\lambda}{2}\\lVert \\mathbf{w} \\rVert^2",
+          "caption": "L2 regularization."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Big network, little data",
+          "note": "Spiral, 50/50 split, three layers of 12, 2000 epochs.",
+          "settings": {
+            "preset": "spiral",
+            "model": "nn",
+            "layers": 3,
+            "neurons": [
+              12,
+              12,
+              12
+            ],
+            "split": 50,
+            "epochs": 2000,
+            "train": true
+          }
+        },
+        {
+          "label": "Smaller network",
+          "note": "Same data with one layer of 6.",
+          "settings": {
+            "preset": "spiral",
+            "model": "nn",
+            "layers": 1,
+            "neurons": [
+              6
+            ],
+            "split": 50,
+            "epochs": 2000,
+            "train": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "stage": "practice",
+      "title": "Evaluating models",
+      "requires": [
+        "data-and-splits"
+      ],
+      "summary": "Accuracy on the test set is the simplest score, but it can hide what is going wrong. Looking at individual predictions and their confidence tells you more.",
+      "points": [
+        "With unbalanced classes, high accuracy can come from always guessing the common class.",
+        "A confident wrong answer is worse than an unsure one, which is what cross-entropy measures.",
+        "Compare models on the same split and seed."
+      ],
+      "equations": [
+        {
+          "tex": "\\text{accuracy} = \\frac{\\#\\{\\, i : \\hat{y}_i = y_i \\,\\}}{n}",
+          "caption": "Share of test rows predicted correctly."
+        }
+      ],
+      "tryIt": [
+        {
+          "label": "Compare models on Iris",
+          "note": "Switch models with the Model bar; the split stays the same.",
+          "settings": {
+            "preset": "iris",
+            "model": "logreg",
+            "train": true
+          }
+        }
+      ]
+    }
+  ]
+}

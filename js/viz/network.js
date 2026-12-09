@@ -28,14 +28,14 @@ export class NetworkView {
     const { sizes } = opts;
     const svg = this.svg;
     while (svg.firstChild) svg.removeChild(svg.firstChild);
-    const W = sizes.length <= 2 ? 520 : 800;
+    const W = opts.biasNode ? 520 : 800; // logistic regression gets a narrower drawing
     this.W = W;
     const maxN = Math.max(...sizes) + (opts.biasNode ? 1 : 0);
     const gap = Math.max(26, Math.min(80, 420 / maxN));
     const H = Math.max(240, Math.min(560, maxN * gap + 70));
     this.r = Math.max(7, Math.min(24, gap / 2.6));
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const left = sizes.length <= 2 ? 90 : 120, right = W - (sizes.length <= 2 ? 110 : 130);
+    const left = opts.biasNode ? 90 : 120, right = W - (opts.biasNode ? 110 : 130);
     const xs = sizes.map((_, l) => (sizes.length === 1 ? W / 2 : left + (l * (right - left)) / (sizes.length - 1)));
     const plotH = H - 40;
     const ys = sizes.map((n, l) => {

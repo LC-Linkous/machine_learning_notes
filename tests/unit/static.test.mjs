@@ -31,6 +31,8 @@ const BANNED_JS = [
   [/setAttribute\(\s*['"`]on/i, 'setAttribute("on…")'],
   [/setAttribute\(\s*['"`](href|src|srcdoc|style)['"`]/i, 'setAttribute on href/src/srcdoc/style'],
   [/\.srcdoc\s*=/, 'srcdoc'],
+  [/renderToString/, 'katex.renderToString (returns an HTML string; use katex.render)'],
+  [/trust\s*:\s*true/, 'KaTeX trust: true'],
 ];
 
 test('site JavaScript never uses HTML-string or eval-style APIs', () => {
@@ -44,7 +46,7 @@ test('site JavaScript never uses HTML-string or eval-style APIs', () => {
   assert.deepEqual(hits, []);
 });
 
-for (const page of ['trainer.html', 'index.html']) {
+for (const page of ['trainer.html', 'notes.html', 'index.html']) {
   test(`${page} has a strict Content Security Policy`, () => {
     const html = readFileSync(join(ROOT, page), 'utf8');
     const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);

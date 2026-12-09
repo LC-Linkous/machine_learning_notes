@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topic map · Machine Learning Notes</title>
+<meta name="description" content="An interactive map of machine learning topics with equations, a history timeline, and links that open each idea in the Model Trainer.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/notes.css">
+<script src="vendor/katex/katex.min.js" defer></script>
+<script type="module" src="js/notes.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="index.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="5" cy="9" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="14" cy="6" r="3"/><circle cx="14" cy="14" r="3"/><circle cx="14" cy="22" r="3"/><circle cx="23" cy="14" r="3"/><path d="M8 9l3-2M8 9l3 4M8 19l3-4M8 19l3 2M17 6l3 7M17 14h3M17 22l3-7"/></svg>
+      <span>Machine Learning Notes</span>
+    </a>
+    <div class="title-block">
+      <h1>Topic map</h1>
+      <p class="subtitle">Click a topic for the key ideas, equations and a live demo</p>
+    </div>
+    <nav class="header-nav"><a href="trainer.html">Model Trainer</a><a href="https://github.com/LC-Linkous/machine_learning_notes">GitHub</a></nav>
+  </div>
+</header>
+
+<noscript><p class="wrap noscript">The topic map needs JavaScript turned on.</p></noscript>
+
+<div class="wrap toolbar">
+  <div class="seg" role="tablist" aria-label="View">
+    <button type="button" role="tab" id="tab-map" aria-selected="true" aria-controls="view-map">Map</button>
+    <button type="button" role="tab" id="tab-timeline" aria-selected="false" aria-controls="view-timeline">Timeline</button>
+    <button type="button" role="tab" id="tab-progress" aria-selected="false" aria-controls="view-progress">My progress</button>
+  </div>
+  <div class="legend marks-legend" aria-label="How sure you are">
+    <span><span class="dot shaky" aria-hidden="true"></span>shaky</span>
+    <span><span class="dot okay" aria-hidden="true"></span>okay</span>
+    <span><span class="dot solid" aria-hidden="true"></span>solid</span>
+    <span><span class="dot" aria-hidden="true"></span>not marked</span>
+  </div>
+</div>
+
+<main class="wrap notes-layout" id="notes-layout">
+  <div class="views">
+    <section id="view-map" role="tabpanel" aria-labelledby="tab-map" class="map-wrap">
+      <svg class="map-arrows" id="map-arrows" aria-hidden="true"></svg>
+      <div class="map" id="map"></div>
+      <p class="hint map-hint">Arrows point from a topic to the topics that build on it.</p>
+    </section>
+
+    <section id="view-timeline" role="tabpanel" aria-labelledby="tab-timeline" hidden>
+      <ol class="timeline" id="timeline"></ol>
+    </section>
+
+    <section id="view-progress" role="tabpanel" aria-labelledby="tab-progress" hidden>
+      <div class="progress-head">
+        <div>
+          <h2>My progress</h2>
+          <p class="hint">Your marks are saved in this browser only. Nothing is sent anywhere.</p>
+        </div>
+        <div class="row-wrap">
+          <button type="button" class="btn" id="btn-print">Print study list</button>
+          <button type="button" class="btn" id="btn-clear">Clear marks</button>
+        </div>
+      </div>
+      <div class="progress-counts" id="progress-counts"></div>
+      <div class="progress-groups" id="progress-groups"></div>
+    </section>
+  </div>
+
+  <aside class="panel" id="topic-panel" aria-labelledby="topic-title" hidden>
+    <div class="panel-head">
+      <span class="stage-label" id="topic-stage"></span>
+      <button type="button" class="btn sq" id="btn-close" aria-label="Close topic">✕</button>
+    </div>
+    <h2 id="topic-title" tabindex="-1"></h2>
+    <p id="topic-summary" class="summary"></p>
+    <ul id="topic-points" class="points"></ul>
+
+    <h3 class="sub" id="eq-h">Key equations</h3>
+    <div id="topic-equations" class="equations"></div>
+
+    <h3 class="sub" id="try-h">Try it in the Model Trainer</h3>
+    <div id="topic-try" class="try-list"></div>
+
+    <div class="relations">
+      <div><h3 class="sub">Builds on</h3><div class="chips" id="topic-requires"></div></div>
+      <div><h3 class="sub">Leads to</h3><div class="chips" id="topic-leads"></div></div>
+    </div>
+
+    <div class="mark-box">
+      <h3 class="sub" id="mark-h">How sure are you about this?</h3>
+      <div class="seg" role="radiogroup" aria-labelledby="mark-h" id="mark-seg">
+        <button type="button" role="radio" aria-checked="false" data-value="shaky">Shaky</button>
+        <button type="button" role="radio" aria-checked="false" data-value="okay">Okay</button>
+        <button type="button" role="radio" aria-checked="false" data-value="solid">Solid</button>
+      </div>
+    </div>
+    <p class="hint" id="topic-pdf">Class notes (PDF) will be linked here.</p>
+  </aside>
+</main>
+
+<footer class="wrap footer small">Part of <a href="index.html">Machine Learning Notes</a> · Equations by KaTeX · GPL-2.0</footer>
+</body>
+</html>

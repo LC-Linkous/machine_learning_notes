@@ -22,11 +22,16 @@
       <h1>Model Trainer</h1>
       <p class="subtitle">Watch a model learn your data</p>
     </div>
-    <nav class="header-nav"><a href="#how">How it works</a><a href="https://github.com/LC-Linkous/machine_learning_notes">GitHub</a></nav>
+    <nav class="header-nav"><a href="notes.html">Notes</a><a href="#how">How it works</a><a href="https://github.com/LC-Linkous/machine_learning_notes">GitHub</a></nav>
   </div>
 </header>
 
 <noscript><p class="wrap noscript">The Model Trainer needs JavaScript turned on.</p></noscript>
+
+<div class="wrap from-banner-wrap"><div id="from-banner" class="from-banner" role="status" hidden>
+  <span id="from-text">Opened from the notes with these settings.</span>
+  <a id="from-link" href="notes.html">Back to the topic</a>
+</div></div>
 
 <main class="wrap layout">
 
@@ -268,7 +273,9 @@
       <div class="row-wrap gap-lg divider small">
         <label class="check" data-for="nn logreg svm">Epochs <input type="number" id="epochs" class="input w80" min="1" max="5000" value="200"></label>
         <label class="check">Seed <input type="number" id="seed" class="input w80" min="0" max="999999" value="42"></label>
+        <button type="button" class="btn sm push-right" id="btn-copy-link">Copy link to these settings</button>
       </div>
+      <p class="hint" id="copy-out" aria-live="polite"></p>
     </section>
   </div>
 

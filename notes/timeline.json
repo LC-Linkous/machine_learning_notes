@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "events": [
+    {
+      "year": 1805,
+      "title": "Least squares",
+      "who": "Adrien-Marie Legendre",
+      "note": "Fitting a line by minimizing squared errors; Gauss published his version in 1809.",
+      "topic": "loss-functions"
+    },
+    {
+      "year": 1847,
+      "title": "Gradient descent",
+      "who": "Augustin-Louis Cauchy",
+      "note": "Stepping against the gradient to solve systems of equations.",
+      "topic": "gradient-descent"
+    },
+    {
+      "year": 1901,
+      "title": "Principal components",
+      "who": "Karl Pearson",
+      "note": "Lines and planes of closest fit to points; Hotelling developed PCA further in 1933.",
+      "topic": "pca"
+    },
+    {
+      "year": 1936,
+      "title": "Linear discriminant and the iris data",
+      "who": "Ronald Fisher",
+      "note": "Separating species with a linear combination of measurements, using the iris dataset.",
+      "topic": "logistic-regression"
+    },
+    {
+      "year": 1943,
+      "title": "Artificial neuron",
+      "who": "Warren McCulloch and Walter Pitts",
+      "note": "A simple threshold model of a neuron.",
+      "topic": "perceptron"
+    },
+    {
+      "year": 1949,
+      "title": "Hebbian learning",
+      "who": "Donald Hebb",
+      "note": "Connections strengthen when neurons fire together.",
+      "topic": "perceptron"
+    },
+    {
+      "year": 1951,
+      "title": "Nearest-neighbour rule",
+      "who": "Evelyn Fix and Joseph Hodges",
+      "note": "Classifying by the closest examples, without assuming a distribution.",
+      "topic": "knn"
+    },
+    {
+      "year": 1958,
+      "title": "The perceptron",
+      "who": "Frank Rosenblatt",
+      "note": "A neuron that learns its weights from examples.",
+      "topic": "perceptron"
+    },
+    {
+      "year": 1958,
+      "title": "Logistic regression",
+      "who": "David Cox",
+      "note": "Regression for binary outcomes through the logistic function.",
+      "topic": "logistic-regression"
+    },
+    {
+      "year": 1960,
+      "title": "ADALINE and the LMS rule",
+      "who": "Bernard Widrow and Ted Hoff",
+      "note": "Training a linear neuron by gradient steps on squared error.",
+      "topic": "gradient-descent"
+    },
+    {
+      "year": 1963,
+      "title": "Optimal separating hyperplane",
+      "who": "Vladimir Vapnik and Alexey Lerner",
+      "note": "The maximum-margin idea behind SVMs.",
+      "topic": "svm"
+    },
+    {
+      "year": 1967,
+      "title": "Nearest-neighbour error bounds",
+      "who": "Thomas Cover and Peter Hart",
+      "note": "Showed 1-NN's error is at most twice the best possible, given enough data.",
+      "topic": "knn"
+    },
+    {
+      "year": 1969,
+      "title": "Perceptrons",
+      "who": "Marvin Minsky and Seymour Papert",
+      "note": "The limits of single-layer perceptrons, including XOR.",
+      "topic": "perceptron"
+    },
+    {
+      "year": 1970,
+      "title": "Reverse-mode differentiation",
+      "who": "Seppo Linnainmaa",
+      "note": "The general algorithm behind backpropagation.",
+      "topic": "backpropagation"
+    },
+    {
+      "year": 1974,
+      "title": "Backpropagation for networks",
+      "who": "Paul Werbos",
+      "note": "Proposed training neural networks with reverse-mode gradients.",
+      "topic": "backpropagation"
+    },
+    {
+      "year": 1986,
+      "title": "Learning representations by back-propagating errors",
+      "who": "David Rumelhart, Geoffrey Hinton and Ronald Williams",
+      "note": "Made backpropagation widely known for multilayer networks.",
+      "topic": "backpropagation"
+    },
+    {
+      "year": 1989,
+      "title": "Universal approximation",
+      "who": "George Cybenko",
+      "note": "One hidden layer of sigmoids can approximate any continuous function, given enough neurons.",
+      "topic": "neural-networks"
+    },
+    {
+      "year": 1989,
+      "title": "Backprop for handwritten digits",
+      "who": "Yann LeCun and colleagues",
+      "note": "A convolutional network trained with backprop to read zip codes.",
+      "topic": "neural-networks"
+    },
+    {
+      "year": 1992,
+      "title": "Kernel SVMs",
+      "who": "Bernhard Boser, Isabelle Guyon and Vladimir Vapnik",
+      "note": "The kernel trick gives SVMs curved boundaries.",
+      "topic": "svm"
+    },
+    {
+      "year": 1995,
+      "title": "Soft-margin SVMs",
+      "who": "Corinna Cortes and Vladimir Vapnik",
+      "note": "Allowing margin violations, controlled by C.",
+      "topic": "svm"
+    },
+    {
+      "year": 1997,
+      "title": "LSTM",
+      "who": "Sepp Hochreiter and Jürgen Schmidhuber",
+      "note": "Recurrent networks that keep information over long sequences.",
+      "topic": "neural-networks"
+    },
+    {
+      "year": 2010,
+      "title": "Initialization for deep networks",
+      "who": "Xavier Glorot and Yoshua Bengio",
+      "note": "Scaling starting weights so signals neither vanish nor explode.",
+      "topic": "neural-networks"
+    },
+    {
+      "year": 2011,
+      "title": "ReLU in deep networks",
+      "who": "Xavier Glorot, Antoine Bordes and Yoshua Bengio",
+      "note": "Rectifier units train deep networks well.",
+      "topic": "activation-functions"
+    },
+    {
+      "year": 2012,
+      "title": "AlexNet",
+      "who": "Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton",
+      "note": "A deep convolutional network trained on GPUs wins ImageNet by a wide margin.",
+      "topic": "neural-networks"
+    },
+    {
+      "year": 2014,
+      "title": "Adam optimizer",
+      "who": "Diederik Kingma and Jimmy Ba",
+      "note": "Gradient steps scaled per parameter by running averages.",
+      "topic": "gradient-descent"
+    },
+    {
+      "year": 2014,
+      "title": "Dropout",
+      "who": "Nitish Srivastava and colleagues",
+      "note": "Randomly switching off neurons during training to reduce overfitting.",
+      "topic": "overfitting"
+    },
+    {
+      "year": 2015,
+      "title": "Residual networks",
+      "who": "Kaiming He and colleagues",
+      "note": "Skip connections make very deep networks trainable.",
+      "topic": "neural-networks"
+    },
+    {
+      "year": 2017,
+      "title": "Transformers",
+      "who": "Ashish Vaswani and colleagues",
+      "note": "Attention-based networks behind today's language models.",
+      "topic": "neural-networks"
+    }
+  ]
+}

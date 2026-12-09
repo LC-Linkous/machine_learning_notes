@@ -4,6 +4,7 @@ Notes and interactive tools for the machine learning material I teach. The site 
 
 ## Table of contents
 
+- [Topic map](#topic-map)
 - [Model Trainer](#model-trainer)
 - [Repo layout](#repo-layout)
 - [Data and sanitizing](#data-and-sanitizing)
@@ -12,7 +13,50 @@ Notes and interactive tools for the machine learning material I teach. The site 
 - [Tests](#tests)
 - [Adding a preset dataset](#adding-a-preset-dataset)
 - [Hosting](#hosting)
+- [Third-party code](#third-party-code)
 - [License](#license)
+
+## Topic map
+
+`notes.html` is an interactive map of the course topics, in the same style as electromagnetics_notes.
+
+| View | What it does |
+| --- | --- |
+| **Map** | Topics in columns by stage (Foundations, Linear models, Neural networks, Other methods, In practice). Arrows point from a topic to the topics that build on it. |
+| **Timeline** | Milestones from least squares (1805) to transformers (2017), each linked to its topic. |
+| **My progress** | Topics grouped by how sure the student marked them (shaky, okay, solid), with a printable study list. Marks are saved in the student's own browser only. |
+
+Clicking a topic opens a card with a summary, key points, equations (KaTeX), **Try it** links and the topics it builds on and leads to. Each Try it link opens `trainer.html` with settings already chosen, for example `trainer.html?preset=xor&model=nn&layers=0` to show a network with no hidden layer failing on XOR.
+
+The starter content is deliberately generic; it lives in `notes/topics.json` and `notes/timeline.json`. Class PDFs will go in `notes/`.
+
+### Editing topics
+
+Each topic in `notes/topics.json` has:
+
+- `id` (lowercase, dashes), `stage`, `title`, `summary`, `points` (list)
+- `equations`: `{ "tex": "...", "caption": "..." }`. TeX is rendered with KaTeX with `trust` off, so `\href`, `\url` and HTML commands are refused. Remember to double backslashes in JSON.
+- `tryIt`: `{ "label", "note", "settings": { ... } }`. Settings use the same names as the trainer's address (below). The easiest way to write one: set the trainer up, click **Copy link to these settings**, and copy the values.
+- `requires`: ids of the topics it builds on (these are the arrows).
+
+`npm run test:unit` checks the file: ids, links, that every equation renders, and that every Try it setting is accepted.
+
+### Trainer settings in the address
+
+`trainer.html` reads settings from its address. Only known names and values are used; anything else is ignored, so a hostile link cannot inject anything (see `js/params.js` and its tests).
+
+| Setting | Values |
+| --- | --- |
+| `preset` | `blobs`, `xor`, `circles`, `spiral`, `iris` |
+| `model` | `nn`, `logreg`, `svm`, `knn` |
+| `split`, `shuffle`, `normalize`, `seed`, `pca` | 50–95 in steps of 5; `0`/`1`; `0`/`1`; 0–999999; `0`/`1` |
+| `epochs`, `speed`, `train` | 1–5000; 1–100; `1` starts training straight away |
+| `lr`, `batch` | `0.001` … `1`; `1`, `8`, `16`, `32`, `full` |
+| `layers`, `neurons`, `act`, `out`, `loss`, `opt` | 0–4; e.g. `8,8` (1–12 each); `relu`/`tanh`/`sigmoid`/`leaky`; `softmax`/`sigmoid`/`linear`; `ce`/`mse`; `adam`/`sgd` |
+| `l2`, `thr`, `mc` | `0`, `0.001`, `0.01`, `0.1`; 0.05–0.95; `softmax`/`ovr` |
+| `c` | 0.01–100 |
+| `k`, `metric`, `weight` | 1–25; `euclidean`/`manhattan`; `uniform`/`distance` |
+| `from` | a topic id; shows a "Back to the topic" link |
 
 ## Model Trainer
 
@@ -40,15 +84,19 @@ The plot has two axes. With more than two features, tick exactly two feature che
 
 ```
 index.html              landing page
+notes.html              topic map, timeline and progress
 trainer.html            Model Trainer
 favicon.svg
 css/
   style.css             shared styles
   index.css             landing page
+  notes.css             topic map
   trainer.css           Model Trainer
 js/
   csv.js                CSV parsing and sanitizing
   data.js               seeded RNG, train/test split, normalizing, PCA
+  params.js             trainer settings in the address (whitelist)
+  notes.js              topic map page
   trainer.js            page wiring
   models/
     nn.js               neural network (backprop, SGD and Adam)
@@ -61,7 +109,10 @@ js/
     charts.js           loss chart
     palette.js          class colours and marker shapes
 data/                   preset CSV files
-notes/                  course notes (in progress)
+notes/
+  topics.json           topics, equations and Try it links
+  timeline.json         history timeline
+vendor/katex/           KaTeX 0.19.1 (MIT): script, stylesheet, woff2 fonts
 tests/
   unit/                 CSV sanitizing, static safety checks, model checks
   browser/              hostile data loaded into the real page
@@ -118,9 +169,12 @@ npm run test:browser
 What they cover:
 
 - **`tests/unit/csv.test.mjs`:** which cells count as numbers (and which do not: `NaN`, `Infinity`, hex, `1,000`, `=1+1`, `@SUM(…)`…), quoting and delimiters, every limit, stripping of control and bidi-override characters, `__proto__`/`constructor` as headers or labels, HTML and script payloads kept as plain strings, and a worst-case timing check so the number check cannot be made slow on purpose.
-- **`tests/unit/static.test.mjs`:** fails if any site JavaScript uses `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, string timers or `on…` attributes, and checks both pages have a strict Content Security Policy and no inline scripts or handlers.
+- **`tests/unit/static.test.mjs`:** fails if any site JavaScript uses `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, string timers or `on…` attributes, and checks every page has a strict Content Security Policy and no inline scripts or handlers.
+- **`tests/unit/params.test.mjs`:** trainer settings in the address: valid ones are read, and script payloads, path tricks, `javascript:` links, out-of-range and malformed numbers, `__proto__` keys and oversized values are all dropped.
+- **`tests/unit/content.test.mjs`:** the notes files: ids, links between topics (no cycles), that every Try it setting is accepted, that every equation renders in KaTeX, and that KaTeX refuses link and HTML commands.
 - **`tests/unit/models.test.mjs`:** backprop against a numerical gradient, every model learning a separable dataset, probability outputs, PCA.
 - **`tests/browser/sanitize.test.mjs`:** pastes and uploads CSV files whose column names, labels and cells are script, `<img onerror>`, `<svg onload>`, `<iframe srcdoc>`, `javascript:` and template payloads, then goes through every view (table, all four models, training, Predict, PCA, axes, label change). After each step it checks that no payload ran, no dialog opened, the CSP blocked nothing, no external request was made, and no script, iframe, image or `on…` attribute appeared in the page. It also checks binary and oversized uploads are refused, and that the CSP itself blocks inline script.
+- **`tests/browser/notes.test.mjs`:** opens every topic and checks its equations render; checks the timeline, progress view and saved marks; checks that a hostile page hash or hostile saved marks are ignored; follows sample Try it links and checks the trainer picks up their settings; loads the trainer with hostile addresses and checks it falls back to defaults with nothing run; and checks **Copy link to these settings** round-trips.
 
 `.github/workflows/validate.yml` runs the data check and the tests on pushes to `main` and on pull requests. GitHub Pages does not need it.
 
@@ -135,6 +189,10 @@ The included presets are generated (Blobs, XOR, Circles, Spiral) except Iris, wh
 ## Hosting
 
 GitHub Pages, deployed from the root of the `main` branch. The empty `.nojekyll` file tells Pages to publish the files as they are, without running Jekyll.
+
+## Third-party code
+
+KaTeX 0.19.1 (MIT) is copied into `vendor/katex/` so pages load nothing from other sites. Only the minified script, the stylesheet and the woff2 fonts are included. Equations are drawn with `katex.render`, which builds DOM nodes rather than an HTML string, so the Content Security Policy can stay strict. A few rarely used styles (the error colour, `\fcolorbox` borders) are set by KaTeX as inline style attributes, which the policy blocks; they render slightly plainer.
 
 ## License
 

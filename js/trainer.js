@@ -11,6 +11,7 @@ import { NetworkView } from './viz/network.js';
 import { Plot2D } from './viz/plot2d.js';
 import { drawLossChart } from './viz/charts.js';
 import { CLASS_COLORS, markerSvg } from './viz/palette.js';
+import { parseParams, buildQuery } from './params.js';
 
 // ---------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
@@ -93,13 +94,15 @@ function loadText(text) {
   rebuildDataset();
 }
 
-$('btn-use-text').addEventListener('click', () => loadText($('csv-input').value));
+const clearPresetMark = () => document.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-current', 'false'));
+$('btn-use-text').addEventListener('click', () => { clearPresetMark(); loadText($('csv-input').value); });
 $('file-input').addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!file) return;
   if (file.size > LIMITS.maxBytes) { showFatal(`That file is ${(file.size / 1e6).toFixed(1)} MB. The limit is ${LIMITS.maxBytes / 1e6} MB.`); return; }
   const text = await file.text();
+  clearPresetMark();
   $('csv-input').value = text.length <= 200_000 ? text : '';
   if (text.length > 200_000) $('csv-input').placeholder = `Loaded ${file.name} (too long to show here)`;
   loadText(text);
@@ -844,7 +847,92 @@ new ResizeObserver(() => {
   requestAnimationFrame(() => { resizeQueued = false; if (!S.running) render(); });
 }).observe(document.querySelector('.layout'));
 
+// ---------------------------------------------------------------- settings in the address ("Try it" links)
+function setSelect(id, value) {
+  const sel = $(id);
+  if ([...sel.options].some((o) => o.value === value)) sel.value = value;
+}
+
+/** Apply settings from the page address. Only values that pass js/params.js are used. */
+async function applyUrlSettings() {
+  const { values: v } = parseParams(window.location.search);
+  if (v.model) { S.modelType = v.model; segSet(modelSeg, v.model); }
+  if (v.layers !== undefined || v.neurons) {
+    const n = v.layers ?? v.neurons.length;
+    S.neurons = v.neurons ? v.neurons.slice() : Array(n).fill(4);
+    $('nn-layers').value = n;
+  }
+  if (v.act) segSet($('nn-act'), v.act);
+  if (v.out) segSet($('nn-output'), v.out);
+  if (v.loss) setSelect('nn-loss', v.loss);
+  if (v.opt) setSelect('nn-opt', v.opt);
+  if (v.lr) for (const id of ['nn-lr', 'lr-lr', 'svm-lr']) setSelect(id, v.lr);
+  if (v.batch) for (const id of ['nn-bs', 'lr-bs']) setSelect(id, v.batch === 'full' ? '0' : v.batch);
+  if (v.l2) setSelect('lr-l2', v.l2);
+  if (v.mc) segSet($('lr-mc'), v.mc);
+  if (v.thr !== undefined) { $('lr-thr').value = v.thr; $('lr-thr-out').textContent = Number($('lr-thr').value).toFixed(2); }
+  if (v.c !== undefined) {
+    $('svm-c').value = Math.round(Math.log10(v.c) * 4) / 4;
+    const C = 10 ** Number($('svm-c').value);
+    $('svm-c-out').textContent = C >= 10 ? C.toFixed(0) : C >= 1 ? C.toFixed(1) : C.toFixed(2);
+  }
+  if (v.k !== undefined) $('knn-k').value = v.k;
+  if (v.metric) segSet($('knn-metric'), v.metric);
+  if (v.weight) segSet($('knn-weight'), v.weight);
+  if (v.epochs !== undefined) $('epochs').value = v.epochs;
+  if (v.seed !== undefined) $('seed').value = v.seed;
+  if (v.speed !== undefined) $('speed').value = v.speed;
+  if (v.split !== undefined) { $('split').value = v.split; $('split-out').textContent = `${v.split} / ${100 - v.split}`; }
+  if (v.shuffle !== undefined) $('shuffle').checked = v.shuffle;
+  if (v.normalize !== undefined) $('normalize').checked = v.normalize;
+  renderNeuronChips();
+  applyModelVisibility();
+
+  await loadPreset(v.preset || 'xor');
+
+  if (v.pca && S.pca) {
+    const box = plotBlock.querySelector('#pca-toggle');
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+  }
+  if (v.from) {
+    $('from-link').href = `notes.html#${v.from}`; // v.from is a checked slug: lowercase letters, digits and dashes only
+    $('from-banner').hidden = false;
+  }
+  if (v.train) startTraining();
+}
+
+/** Current settings as a query string, for writing "Try it" links. */
+function currentQuery() {
+  const preset = document.querySelector('.preset[aria-current="true"]');
+  const t = S.modelType;
+  const q = { model: t, split: Number($('split').value), shuffle: $('shuffle').checked, normalize: $('normalize').checked, seed: Number($('seed').value) };
+  if (preset) q.preset = preset.dataset.preset;
+  if (S.pcaOn) q.pca = true;
+  if (t !== 'knn') { q.epochs = maxEpochs(); q.speed = Number($('speed').value); }
+  if (t === 'nn') Object.assign(q, { layers: S.neurons.length, neurons: S.neurons.length ? S.neurons : undefined, act: segValue($('nn-act')), out: segValue($('nn-output')), loss: $('nn-loss').value, opt: $('nn-opt').value, lr: $('nn-lr').value, batch: $('nn-bs').value === '0' ? 'full' : $('nn-bs').value });
+  if (t === 'logreg') Object.assign(q, { lr: $('lr-lr').value, batch: $('lr-bs').value === '0' ? 'full' : $('lr-bs').value, l2: $('lr-l2').value, mc: segValue($('lr-mc')), thr: $('lr-thr').value });
+  if (t === 'svm') Object.assign(q, { c: Number((10 ** Number($('svm-c').value)).toPrecision(3)), lr: $('svm-lr').value });
+  if (t === 'knn') Object.assign(q, { k: Number($('knn-k').value), metric: segValue($('knn-metric')), weight: segValue($('knn-weight')) });
+  for (const key of Object.keys(q)) if (q[key] === undefined) delete q[key];
+  return buildQuery(q);
+}
+
+$('btn-copy-link').addEventListener('click', async () => {
+  const url = new URL(window.location.href);
+  url.search = currentQuery();
+  url.hash = '';
+  const out = $('copy-out');
+  try {
+    await navigator.clipboard.writeText(url.href);
+    out.textContent = 'Link copied. Paste it into a topic\'s "Try it" list or share it with students.';
+  } catch {
+    out.textContent = url.href;
+  }
+  if (!document.querySelector('.preset[aria-current="true"]')) out.textContent += ' (Your own pasted data is not part of the link.)';
+});
+
 renderNeuronChips();
 applyModelVisibility();
 setReady(false);
-loadPreset('xor');
+applyUrlSettings();
