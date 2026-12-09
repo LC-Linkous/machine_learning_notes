@@ -3,6 +3,8 @@
 // textContent; equations are drawn with katex.render (DOM nodes, no HTML strings).
 
 import { buildQuery } from './params.js';
+import { WIDGETS } from './widgets.js';
+import { encodeProgress, decodeProgress } from './progress-code.js';
 
 const $ = (id) => document.getElementById(id);
 function make(tag, opts = {}, children = []) {
@@ -19,7 +21,7 @@ const MARKS = ['shaky', 'okay', 'solid'];
 const STORE_KEY = 'ml-notes-marks-v1';
 const VIEWS = ['map', 'timeline', 'progress'];
 
-const state = { stages: [], topics: [], byId: new Map(), events: [], marks: {}, current: null, view: 'map' };
+const state = { widget: null, stages: [], topics: [], byId: new Map(), events: [], marks: {}, current: null, view: 'map' };
 
 // ---------------------------------------------------------------- marks (saved in this browser only)
 function loadMarks() {
@@ -139,6 +141,7 @@ function renderTimeline() {
 
 // ---------------------------------------------------------------- progress
 function renderProgress() {
+  $('progress-code').textContent = encodeProgress(state.topics.map((t) => t.id), state.marks);
   const counts = $('progress-counts');
   clear(counts);
   const groups = { shaky: [], okay: [], solid: [], none: [] };
@@ -179,6 +182,29 @@ $('btn-clear').addEventListener('click', () => {
 });
 $('btn-print').addEventListener('click', () => window.print());
 
+$('btn-copy-code').addEventListener('click', async () => {
+  const code = $('progress-code').textContent;
+  try { await navigator.clipboard.writeText(code); $('code-msg').textContent = 'Code copied.'; } catch { $('code-msg').textContent = 'Select the code and copy it.'; }
+});
+let loadArmed = false;
+$('btn-load-code').addEventListener('click', () => {
+  const res = decodeProgress(state.topics.map((t) => t.id), $('code-in').value);
+  if (res.error) { $('code-msg').textContent = res.error; return; }
+  const n = Object.keys(state.marks).length;
+  if (n && !loadArmed) {
+    loadArmed = true;
+    $('code-msg').textContent = `This replaces your ${n} current mark${n === 1 ? '' : 's'}. Click Load again to confirm.`;
+    setTimeout(() => { loadArmed = false; }, 5000);
+    return;
+  }
+  loadArmed = false;
+  state.marks = res.marks;
+  saveMarks();
+  renderMarkDots();
+  renderProgress();
+  $('code-msg').textContent = `Loaded ${Object.keys(res.marks).length} marks.`;
+});
+
 // ---------------------------------------------------------------- topic panel
 function renderEquation(tex) {
   const el = make('div', { cls: 'eq-math' });
@@ -192,6 +218,86 @@ function renderEquation(tex) {
     el.classList.add('eq-error');
   }
   return el;
+}
+
+function tryLink(t, item) {
+  const a = make('a', { cls: 'try' }, [
+    make('span', { cls: 'play', attrs: { 'aria-hidden': 'true' }, text: '▶' }),
+    make('span', {}, [make('strong', { text: item.label }), make('span', { cls: 'note', text: item.note || '' })]),
+  ]);
+  a.href = `trainer.html?${buildQuery({ ...item.settings, from: t.id })}`; // buildQuery keeps only whitelisted settings
+  return a;
+}
+
+/** "Predict before you click": the student commits to an answer before the link appears. */
+function renderAsk(t, item) {
+  const box = make('div', { cls: 'ask' });
+  const qid = `ask-${t.id}-${t.tryIt.indexOf(item)}`;
+  box.appendChild(make('p', { cls: 'small hint', text: `Before you try "${item.label}": make a prediction.` }));
+  box.appendChild(make('p', { text: item.ask.question, attrs: { id: qid } }));
+  const opts = make('div', { cls: 'opts', attrs: { role: 'group', 'aria-labelledby': qid } });
+  item.ask.options.forEach((o, i) => {
+    const b = make('button', { cls: 'opt', text: o, attrs: { type: 'button' } });
+    b.addEventListener('click', () => {
+      opts.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+      b.classList.add('chosen');
+      b.setAttribute('aria-pressed', 'true');
+      box.appendChild(make('p', { cls: 'small', text: `You said: ${o}. Now run it and see.` }));
+      box.appendChild(tryLink(t, item));
+      const det = make('details', {}, [make('summary', { text: 'Answer and why' }), make('p', { cls: 'small', text: `${item.ask.options[item.ask.answer]}. ${item.ask.explain}` })]);
+      box.appendChild(det);
+      void i;
+    });
+    opts.appendChild(b);
+  });
+  box.appendChild(opts);
+  return box;
+}
+
+/** Self-check questions. When all are answered, suggest a mark (the student decides). */
+function renderQuiz(t) {
+  const box = $('topic-quiz'); clear(box);
+  const result = $('quiz-result'); clear(result); result.hidden = true;
+  const qs = t.quiz || [];
+  $('quiz-box').hidden = !qs.length;
+  const answers = new Array(qs.length).fill(null);
+  qs.forEach((q, qi) => {
+    const qid = `quiz-${t.id}-${qi}`;
+    const wrap = make('div', { cls: 'quiz-q' }, [make('p', { cls: 'q', text: `${qi + 1}. ${q.q}`, attrs: { id: qid } })]);
+    const opts = make('div', { cls: 'opts', attrs: { role: 'group', 'aria-labelledby': qid } });
+    q.options.forEach((o, oi) => {
+      const b = make('button', { cls: 'opt', text: o, attrs: { type: 'button' } });
+      b.addEventListener('click', () => {
+        if (answers[qi] !== null) return;
+        answers[qi] = oi === q.answer;
+        opts.querySelectorAll('button').forEach((x, xi) => {
+          x.disabled = true;
+          if (xi === q.answer) x.classList.add('right');
+          else if (xi === oi) x.classList.add('wrong');
+        });
+        const fb = make('p', { cls: 'feedback' }, [make('strong', { cls: answers[qi] ? 'ok' : 'no', text: answers[qi] ? 'Right. ' : 'Not quite. ' }), q.explain]);
+        wrap.appendChild(fb);
+        if (answers.every((a) => a !== null)) suggestMark(t, answers.filter(Boolean).length, qs.length);
+      });
+      opts.appendChild(b);
+    });
+    wrap.appendChild(opts);
+    box.appendChild(wrap);
+  });
+}
+
+function suggestMark(t, right, total) {
+  const mark = right === total ? 'solid' : right === 0 ? 'shaky' : 'okay';
+  const result = $('quiz-result'); clear(result); result.hidden = false;
+  result.appendChild(make('span', { text: `You got ${right} of ${total}. Mark this topic as ${mark}?` }));
+  const yes = make('button', { cls: 'btn sm', text: `Mark ${mark}`, attrs: { type: 'button' } });
+  yes.addEventListener('click', () => {
+    setMark(t.id, mark);
+    for (const b of $('mark-seg').querySelectorAll('[role="radio"]')) b.setAttribute('aria-checked', String(b.dataset.value === mark));
+    clear(result);
+    result.appendChild(make('span', { text: `Marked ${mark}.` }));
+  });
+  result.appendChild(yes);
 }
 
 function topicChip(id) {
@@ -218,14 +324,15 @@ function openTopic(id, { focus = true, updateHash = true } = {}) {
 
   const tries = $('topic-try'); clear(tries);
   $('try-h').hidden = !t.tryIt.length;
-  for (const item of t.tryIt) {
-    const a = make('a', { cls: 'try' }, [
-      make('span', { cls: 'play', attrs: { 'aria-hidden': 'true' }, text: '▶' }),
-      make('span', {}, [make('strong', { text: item.label }), make('span', { cls: 'note', text: item.note || '' })]),
-    ]);
-    a.href = `trainer.html?${buildQuery({ ...item.settings, from: t.id })}`; // buildQuery keeps only whitelisted settings
-    tries.appendChild(a);
-  }
+  for (const item of t.tryIt) tries.appendChild(item.ask ? renderAsk(t, item) : tryLink(t, item));
+
+  const wbox = $('topic-widget'); clear(wbox);
+  if (state.widget && state.widget.stop) state.widget.stop();
+  state.widget = t.widget && WIDGETS[t.widget] ? WIDGETS[t.widget]() : null;
+  $('widget-h').hidden = !state.widget;
+  if (state.widget) wbox.appendChild(state.widget);
+
+  renderQuiz(t);
 
   const req = $('topic-requires'); clear(req);
   for (const r of t.requires) req.appendChild(topicChip(r));

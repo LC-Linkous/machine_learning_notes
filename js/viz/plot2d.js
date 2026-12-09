@@ -34,6 +34,14 @@ export class Plot2D {
     this.w = cssW; this.h = cssH; this.dpr = dpr;
   }
 
+  /** Canvas position (CSS pixels from the top-left) back to data coordinates. */
+  invert(px, py) {
+    const d = this.domain;
+    return { u: d.x0 + (px / this.w) * (d.x1 - d.x0), v: d.y1 - (py / this.h) * (d.y1 - d.y0) };
+  }
+
+  setFixedDomain(x0, x1, y0, y1) { this.domain = { x0, x1, y0, y1 }; }
+
   sx(x) { const d = this.domain; return ((x - d.x0) / (d.x1 - d.x0)) * this.w; }
   sy(y) { const d = this.domain; return this.h - ((y - d.y0) / (d.y1 - d.y0)) * this.h; }
 
@@ -46,11 +54,13 @@ export class Plot2D {
     const d = this.domain;
     const rgb = CLASS_COLORS.map(hexToRgb);
     const floor = 1 / nClasses;
+    const grid = nClasses === 2 ? new Float32Array(n * n) : null;
     for (let r = 0; r < n; r++) {
       const v = d.y1 - ((r + 0.5) / n) * (d.y1 - d.y0);
       for (let col = 0; col < n; col++) {
         const u = d.x0 + ((col + 0.5) / n) * (d.x1 - d.x0);
         const p = probaAt(u, v);
+        if (grid) grid[r * n + col] = p[1];
         let k = 0;
         for (let i = 1; i < p.length; i++) if (p[i] > p[k]) k = i;
         const conf = Math.max(0, (p[k] - floor) / (1 - floor));
@@ -65,6 +75,35 @@ export class Plot2D {
     }
     ctx.putImageData(img, 0, 0);
     this.hasShade = true;
+    this.lastGrid = grid ? { n, vals: grid } : null;
+  }
+
+  /**
+   * Line segments (data coordinates) where the last shading grid's class-1 probability crosses
+   * `level`, by marching squares. Used to draw curved SVM boundaries and margins.
+   */
+  contours(level) {
+    const g = this.lastGrid;
+    if (!g) return [];
+    const { n, vals } = g, d = this.domain, segs = [];
+    const X = (c) => d.x0 + ((c + 0.5) / n) * (d.x1 - d.x0);
+    const Y = (r) => d.y1 - ((r + 0.5) / n) * (d.y1 - d.y0);
+    for (let r = 0; r < n - 1; r++) {
+      for (let c = 0; c < n - 1; c++) {
+        const v = [vals[r * n + c], vals[r * n + c + 1], vals[(r + 1) * n + c + 1], vals[(r + 1) * n + c]];
+        const P = [[X(c), Y(r)], [X(c + 1), Y(r)], [X(c + 1), Y(r + 1)], [X(c), Y(r + 1)]];
+        const pts = [];
+        for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
+          if ((v[a] - level) * (v[b] - level) < 0) {
+            const t = (level - v[a]) / (v[b] - v[a]);
+            pts.push([P[a][0] + t * (P[b][0] - P[a][0]), P[a][1] + t * (P[b][1] - P[a][1])]);
+          }
+        }
+        if (pts.length === 2) segs.push(pts);
+        else if (pts.length === 4) segs.push([pts[0], pts[1]], [pts[2], pts[3]]);
+      }
+    }
+    return segs;
   }
 
   clearShade() { this.hasShade = false; }
@@ -120,6 +159,16 @@ export class Plot2D {
       ctx.strokeStyle = INK; ctx.lineWidth = ln.width || 2;
       ctx.setLineDash(ln.dash ? [6, 5] : []);
       ctx.beginPath(); ctx.moveTo(this.sx(seg[0][0]), this.sy(seg[0][1])); ctx.lineTo(this.sx(seg[1][0]), this.sy(seg[1][1])); ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const ct of overlays.contours || []) {
+      ctx.save();
+      ctx.strokeStyle = INK; ctx.lineWidth = ct.width || 2;
+      ctx.setLineDash(ct.dash ? [6, 5] : []);
+      ctx.beginPath();
+      for (const [a, b] of ct.segs) { ctx.moveTo(this.sx(a[0]), this.sy(a[1])); ctx.lineTo(this.sx(b[0]), this.sy(b[1])); }
+      ctx.stroke();
       ctx.restore();
     }
 

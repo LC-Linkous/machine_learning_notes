@@ -65,6 +65,31 @@ describe('topics.json', () => {
     }
   });
 
+  test('self-check questions and predict-before prompts are well-formed', () => {
+    const KNOWN_WIDGETS = ['activations', 'gradient-descent'];
+    for (const t of topics.topics) {
+      for (const q of t.quiz ?? []) {
+        assert.ok(isText(q.q, 200), `${t.id}: question text`);
+        assert.ok(Array.isArray(q.options) && q.options.length >= 2 && q.options.length <= 5, `${t.id}: options`);
+        q.options.forEach((o) => assert.ok(isText(o, 160), `${t.id}: option`));
+        assert.ok(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length, `${t.id}: answer index`);
+        assert.equal(new Set(q.options).size, q.options.length, `${t.id}: duplicate options`);
+        assert.ok(isText(q.explain, 300), `${t.id}: explanation`);
+      }
+      for (const item of t.tryIt) {
+        if (!item.ask) continue;
+        const a = item.ask;
+        assert.ok(isText(a.question, 200) && isText(a.explain, 300), `${t.id}: ask text`);
+        assert.ok(Number.isInteger(a.answer) && a.answer >= 0 && a.answer < a.options.length, `${t.id}: ask answer index`);
+      }
+      if (t.widget) assert.ok(KNOWN_WIDGETS.includes(t.widget), `${t.id}: unknown widget ${t.widget}`);
+    }
+  });
+
+  test('every topic has at least two self-check questions', () => {
+    for (const t of topics.topics) assert.ok((t.quiz ?? []).length >= 2, t.id);
+  });
+
   test('every equation renders in KaTeX with trust off', () => {
     for (const t of topics.topics) {
       for (const eq of t.equations) {

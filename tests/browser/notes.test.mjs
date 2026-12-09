@@ -28,7 +28,7 @@ describe('topic map', () => {
       assert.equal(await page.textContent('#topic-title'), t.title);
       assert.equal(await page.locator('#topic-equations .katex').count(), t.equations.length, `${t.id}: equations`);
       assert.equal(await page.locator('#topic-equations .katex-error').count(), 0, `${t.id}: KaTeX error`);
-      assert.equal(await page.locator('#topic-try a').count(), t.tryIt.length);
+      assert.equal(await page.locator('#topic-try > a.try, #topic-try > .ask').count(), t.tryIt.length);
       for (const href of await page.locator('#topic-try a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) {
         assert.match(href, /^trainer\.html\?[a-z0-9=&%,.-]+$/i, `${t.id}: unexpected link ${href}`);
       }
@@ -83,8 +83,10 @@ describe('Try it links', () => {
       const s = t.tryIt[i].settings;
       const { page, checkClean } = await setupPage(browser, server.url);
       await page.goto(`${server.url}/notes.html#${id}`);
-      await page.waitForSelector('#topic-try a');
-      await page.locator('#topic-try a').nth(i).click();
+      await page.waitForSelector('#topic-try a, #topic-try .ask');
+      // answer any predict-before prompts so every link is shown, in order
+      for (const ask of await page.locator('#topic-try .ask').all()) await ask.locator('.opt').first().click();
+      await page.locator('#topic-try a.try').nth(i).click();
       await page.waitForSelector('#from-banner:not([hidden])');
       await page.waitForTimeout(300);
       assert.equal(await page.getAttribute(`#model-seg [data-value="${s.model}"]`, 'aria-checked'), 'true', `${id}: model`);
@@ -136,6 +138,81 @@ describe('Try it links', () => {
     assert.equal(url.searchParams.get('k'), '9');
     assert.equal(url.searchParams.get('metric'), 'manhattan');
     await checkClean('copy link');
+    await page.close();
+  });
+});
+
+describe('notes features', () => {
+  test('self-check questions mark answers and suggest a mark', async () => {
+    const { page, checkClean } = await setupPage(browser, server.url);
+    await page.goto(`${server.url}/notes.html#knn`);
+    await page.waitForSelector('#topic-quiz .quiz-q');
+    const t = topics.find((x) => x.id === 'knn');
+    // answer the first question right and the second wrong
+    await page.locator('.quiz-q').nth(0).locator('.opt').nth(t.quiz[0].answer).click();
+    await page.locator('.quiz-q').nth(1).locator('.opt').nth((t.quiz[1].answer + 1) % t.quiz[1].options.length).click();
+    assert.equal(await page.locator('.quiz-q').nth(0).locator('.opt.right').count(), 1);
+    assert.equal(await page.locator('.quiz-q').nth(1).locator('.opt.wrong').count(), 1);
+    assert.match(await page.textContent('#quiz-result'), /You got 1 of 2\. Mark this topic as okay\?/);
+    await page.click('#quiz-result button');
+    assert.equal(await page.getAttribute('#mark-seg [data-value="okay"]', 'aria-checked'), 'true');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('ml-notes-marks-v1'))).knn, 'okay');
+    await checkClean('quiz');
+    await page.close();
+  });
+
+  test('predict-before prompts hide the link until a prediction is made', async () => {
+    const { page, checkClean } = await setupPage(browser, server.url);
+    await page.goto(`${server.url}/notes.html#perceptron`);
+    await page.waitForSelector('#topic-try .ask');
+    const ask = page.locator('#topic-try .ask').first();
+    assert.equal(await ask.locator('a.try').count(), 0);
+    await ask.locator('.opt').first().click();
+    assert.equal(await ask.locator('a.try').count(), 1);
+    assert.match(await ask.textContent(), /You said: /);
+    assert.equal(await ask.locator('.opt:disabled').count(), 2);
+    await checkClean('ask');
+    await page.close();
+  });
+
+  test('widgets draw and respond', async () => {
+    const { page, checkClean } = await setupPage(browser, server.url);
+    await page.goto(`${server.url}/notes.html#activation-functions`);
+    await page.waitForSelector('.widget canvas');
+    await page.locator('.widget [data-value="tanh"]').click();
+    await page.fill('#act-z', '4.5');
+    await page.dispatchEvent('#act-z', 'input');
+    assert.match(await page.textContent('.widget .calc'), /Tanh: f\(4\.5\) = 1\.000 .*nearly vanish/);
+    await page.goto(`${server.url}/notes.html#gradient-descent`);
+    await page.waitForSelector('.widget canvas');
+    await page.fill('#gd-lr', '0.22');
+    await page.dispatchEvent('#gd-lr', 'input');
+    await page.locator('.widget button', { hasText: 'Run 30 steps' }).click();
+    await page.waitForTimeout(2200);
+    assert.match(await page.textContent('.widget .calc'), /zig-zags outwards/);
+    await checkClean('widgets');
+    await page.close();
+  });
+
+  test('progress code round-trips and hostile codes are refused', async () => {
+    const { page, checkClean } = await setupPage(browser, server.url);
+    await page.goto(`${server.url}/notes.html#svm`);
+    await page.waitForSelector('#mark-seg');
+    await page.click('#mark-seg [data-value="solid"]');
+    await page.click('#tab-progress');
+    const code = await page.textContent('#progress-code');
+    assert.match(code, /^ML1-[0-9a-f]{4}-[0-3]+$/);
+    // hostile code
+    await page.fill('#code-in', '<img src=x onerror=window.__pwned=1>');
+    await page.click('#btn-load-code');
+    assert.match(await page.textContent('#code-msg'), /does not look like a progress code/);
+    // clear marks, then load the code back
+    await page.click('#btn-clear'); await page.click('#btn-clear');
+    await page.fill('#code-in', code);
+    await page.click('#btn-load-code');
+    assert.match(await page.textContent('#code-msg'), /Loaded 1 marks/);
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('ml-notes-marks-v1'))).svm, 'solid');
+    await checkClean('progress code');
     await page.close();
   });
 });

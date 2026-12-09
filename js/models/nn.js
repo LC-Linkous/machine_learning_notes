@@ -93,6 +93,34 @@ export class NeuralNet {
     return a.map((ak, k) => ak * (g[k] - dot));
   }
 
+  /**
+   * Forward and backward pass for one example. Returns the activations (as), pre-activations (zs),
+   * the error signal for every layer (deltas[l] belongs to the outputs of layer l), and the loss.
+   * The gradient for weight W[l][i][j] is deltas[l][i] * as[l][j]; for bias b[l][i] it is deltas[l][i].
+   */
+  backprop(x, yi) {
+    const { zs, as } = this.forward(x);
+    const last = as.length - 1;
+    const loss = this.sampleLoss(as[last], yi);
+    const deltas = new Array(this.layers.length);
+    let delta = this.outputDelta(zs[zs.length - 1], as[last], yi);
+    const dfn = ACT[this.cfg.activation].df;
+    for (let l = this.layers.length - 1; l >= 0; l--) {
+      deltas[l] = delta;
+      if (l > 0) {
+        const L = this.layers[l], aPrev = as[l];
+        const next = new Array(aPrev.length).fill(0);
+        for (let j = 0; j < aPrev.length; j++) {
+          let s = 0;
+          for (let i = 0; i < L.W.length; i++) s += L.W[i][j] * delta[i];
+          next[j] = s * dfn(zs[l - 1][j]);
+        }
+        delta = next;
+      }
+    }
+    return { zs, as, deltas, loss };
+  }
+
   trainEpoch(X, y) {
     const order = Array.from({ length: X.length }, (_, i) => i);
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
@@ -103,31 +131,28 @@ export class NeuralNet {
       const gW = this.layers.map((L) => L.W.map((r) => r.map(() => 0)));
       const gb = this.layers.map((L) => L.b.map(() => 0));
       for (const idx of batch) {
-        const { zs, as } = this.forward(X[idx]);
-        const last = as.length - 1;
-        total += this.sampleLoss(as[last], y[idx]);
-        let delta = this.outputDelta(zs[zs.length - 1], as[last], y[idx]);
-        for (let l = this.layers.length - 1; l >= 0; l--) {
-          const L = this.layers[l], aPrev = as[l];
+        const { as, deltas, loss } = this.backprop(X[idx], y[idx]);
+        total += loss;
+        this.layers.forEach((L, l) => {
+          const d = deltas[l], aPrev = as[l];
           for (let i = 0; i < L.W.length; i++) {
-            gb[l][i] += delta[i];
-            for (let j = 0; j < aPrev.length; j++) gW[l][i][j] += delta[i] * aPrev[j];
+            gb[l][i] += d[i];
+            for (let j = 0; j < aPrev.length; j++) gW[l][i][j] += d[i] * aPrev[j];
           }
-          if (l > 0) {
-            const dfn = ACT[this.cfg.activation].df;
-            const next = new Array(aPrev.length).fill(0);
-            for (let j = 0; j < aPrev.length; j++) {
-              let s = 0;
-              for (let i = 0; i < L.W.length; i++) s += L.W[i][j] * delta[i];
-              next[j] = s * dfn(zs[l - 1][j]);
-            }
-            delta = next;
-          }
-        }
+        });
       }
       this.applyGradients(gW, gb, batch.length);
     }
     return total / X.length + this.l2Penalty();
+  }
+
+  /** Copy of the weights and biases (enough to predict; used for replay and to mirror a worker). */
+  getState() {
+    return { layers: this.layers.map((L) => ({ W: L.W.map((r) => r.slice()), b: L.b.slice() })) };
+  }
+
+  setState(state) {
+    this.layers = state.layers.map((L) => ({ W: L.W.map((r) => r.slice()), b: L.b.slice() }));
   }
 
   l2Penalty() {

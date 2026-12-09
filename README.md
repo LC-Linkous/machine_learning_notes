@@ -26,7 +26,11 @@ Notes and interactive tools for the machine learning material I teach. The site 
 | **Timeline** | Milestones from least squares (1805) to transformers (2017), each linked to its topic. |
 | **My progress** | Topics grouped by how sure the student marked them (shaky, okay, solid), with a printable study list. Marks are saved in the student's own browser only. |
 
-Clicking a topic opens a card with a summary, key points, equations (KaTeX), **Try it** links and the topics it builds on and leads to. Each Try it link opens `trainer.html` with settings already chosen, for example `trainer.html?preset=xor&model=nn&layers=0` to show a network with no hidden layer failing on XOR.
+Clicking a topic opens a card with a summary, key points, equations (KaTeX), **Try it** links, two **Check yourself** questions and the topics it builds on and leads to. Answering both questions suggests a mark (two right: solid, one: okay, none: shaky); the student decides whether to apply it. Some topics also have a small interactive plot: the activation functions and their slopes, and gradient descent on a narrow valley with a learning-rate slider.
+
+Some Try it links ask for a prediction first ("Will a network with no hidden layer learn XOR?"). The link appears only after the student picks an answer, with the explanation folded underneath.
+
+The **My progress** view also shows a **progress code** such as `ML1-a548-30102`: one digit per topic plus a check of the topic list. Students can hand it in with the printed study list, or paste it into another browser to bring their marks across. A code made for a different topic list is refused. Each Try it link opens `trainer.html` with settings already chosen, for example `trainer.html?preset=xor&model=nn&layers=0` to show a network with no hidden layer failing on XOR.
 
 The starter content is deliberately generic; it lives in `notes/topics.json` and `notes/timeline.json`. Class PDFs will go in `notes/`.
 
@@ -38,6 +42,11 @@ Each topic in `notes/topics.json` has:
 - `equations`: `{ "tex": "...", "caption": "..." }`. TeX is rendered with KaTeX with `trust` off, so `\href`, `\url` and HTML commands are refused. Remember to double backslashes in JSON.
 - `tryIt`: `{ "label", "note", "settings": { ... } }`. Settings use the same names as the trainer's address (below). The easiest way to write one: set the trainer up, click **Copy link to these settings**, and copy the values.
 - `requires`: ids of the topics it builds on (these are the arrows).
+- `quiz` (optional, two or more recommended): `{ "q", "options": [...], "answer": index, "explain" }`.
+- `ask` on a Try it item (optional): `{ "question", "options", "answer", "explain" }` for a predict-before-you-click prompt.
+- `widget` (optional): `activations` or `gradient-descent`.
+
+Adding or reordering topics changes the progress-code check, so codes from before the change will not load. Do this between terms rather than mid-semester.
 
 `npm run test:unit` checks the file: ids, links, that every equation renders, and that every Try it setting is accepted.
 
@@ -53,10 +62,13 @@ Each topic in `notes/topics.json` has:
 | `epochs`, `speed`, `train` | 1–5000; 1–100; `1` starts training straight away |
 | `lr`, `batch` | `0.001` … `1`; `1`, `8`, `16`, `32`, `full` |
 | `layers`, `neurons`, `act`, `out`, `loss`, `opt` | 0–4; e.g. `8,8` (1–12 each); `relu`/`tanh`/`sigmoid`/`leaky`; `softmax`/`sigmoid`/`linear`; `ce`/`mse`; `adam`/`sgd` |
-| `l2`, `thr`, `mc` | `0`, `0.001`, `0.01`, `0.1`; 0.05–0.95; `softmax`/`ovr` |
-| `c` | 0.01–100 |
+| `l2`, `thr`, `mc` | `0`, `0.001`, `0.01`, `0.1` (neural net and logistic regression); 0.05–0.95; `softmax`/`ovr` |
+| `c`, `kernel`, `gamma` | 0.01–100; `linear`/`rbf`; 0.1–20 |
+| `early`, `patience` | `0`/`1`; 5–200 |
+| `points`, `noise` | with a 2-feature `preset`, generate it instead: 50–1000 in steps of 50; 0–0.5 |
 | `k`, `metric`, `weight` | 1–25; `euclidean`/`manhattan`; `uniform`/`distance` |
 | `from` | a topic id; shows a "Back to the topic" link |
+| `worker` | `0` trains on the page instead of in a background worker (for testing) |
 
 ## Model Trainer
 
@@ -64,12 +76,17 @@ Each topic in `notes/topics.json` has:
 
 | Area | What it does |
 | --- | --- |
-| **1 · Data** | Paste CSV, upload a `.csv`, or pick a preset (Blobs, XOR, Circles, Spiral, Iris). Choose feature and label columns, the train/test split, shuffling and normalizing. |
-| **Model** | Switch between a neural net, logistic regression, a linear SVM and KNN. Every model uses the same data and split, so test accuracy is directly comparable. |
+| **1 · Data** | Paste CSV, upload a `.csv`, pick a preset (Blobs, XOR, Circles, Spiral, Iris), or generate a new version of a 2-feature preset with a chosen number of points and amount of noise. Choose feature and label columns, the train/test split, shuffling and normalizing. |
+| **Model** | Switch between a neural net, logistic regression, an SVM and KNN. Every model uses the same data and split, so test accuracy is directly comparable. **Compare all four** trains each with its current settings and shows test and train accuracy, time and stored values side by side. |
 | **2 · Model view** | Neural net and logistic regression: the network, with edges coloured by weight sign and sized by magnitude, redrawn every epoch. SVM: the boundary, margin band and support vectors. KNN: the test point and its nearest neighbours. |
-| **3 · Settings** | Hidden layers and neurons, activation (ReLU, Tanh, Sigmoid, Leaky ReLU), output (Softmax, Sigmoid, Linear), loss, optimizer, learning rate, batch size; L2 and threshold for logistic regression; C for the SVM; k, distance and weighting for KNN. |
-| **4 · Outputs** | Train and test accuracy and loss, a loss-over-time chart, and the decision regions on a 2D plot. |
+| **3 · Settings** | Hidden layers and neurons, activation (ReLU, Tanh, Sigmoid, Leaky ReLU), output (Softmax, Sigmoid, Linear), loss, optimizer, learning rate, batch size; L2 and threshold for logistic regression; the kernel (linear or RBF), γ and C for the SVM; L2 and early stopping for the neural net; k, distance and weighting for KNN. |
+| **4 · Outputs** | Train and test accuracy and loss, a confusion matrix (test or train rows), a loss-over-time chart, and the decision regions on a 2D plot. With an RBF kernel the plot also traces the curved boundary and margins. |
 | **Predict** | Picks a random test row, then shows the prediction, the class probabilities and whether it was right. For the neural net and logistic regression it steps through the forward pass layer by layer. |
+| **Backward pass** | After a prediction, switch the network view to the backward pass: each layer's error signal δ and each weight's gradient, from the output back to the input, all on one scale so vanishing gradients look thin. Pick a different "true label" to see how the gradients change. |
+| **Click the plot** | Click anywhere on the plot to predict that point. Features not on the plot are held at their training average. |
+| **Draw your own** | In Presets, choose *Draw your own* and click or drag on the plot to place points of up to four classes. The points become CSV and go through the same checks as pasted data. |
+| **Save for slides** | Save the plot (with a title line and class legend) and the loss chart as PNG, and the network as SVG or PNG. |
+| **Replay** | Every epoch's weights are kept (thinned on long runs). Drag the Replay slider to see the network, boundary and scores at any earlier epoch. |
 
 ### Plotting more than two features
 
@@ -97,18 +114,24 @@ js/
   data.js               seeded RNG, train/test split, normalizing, PCA
   params.js             trainer settings in the address (whitelist)
   format.js             probability, loss and accuracy formatting
+  generate.js           generated versions of the 2-feature presets
   notes.js              topic map page
+  widgets.js            interactive plots in topic cards
+  progress-code.js      progress codes (encode and strict decode)
   trainer.js            page wiring
+  train-worker.js       background training
+  train-client.js       page side of the worker
   models/
     nn.js               neural network (backprop, SGD and Adam)
     logreg.js           logistic regression
-    svm.js              linear SVM (hinge loss)
+    svm.js              SVM: linear or RBF kernel (hinge loss)
     knn.js              k-nearest neighbours
   viz/
     network.js          network diagram (SVG)
     plot2d.js           scatter plot and decision regions (canvas)
     charts.js           loss chart
     palette.js          class colours and marker shapes
+    export.js           saving PNG and SVG files
 data/                   preset CSV files
 notes/
   topics.json           topics, equations and Try it links
@@ -139,10 +162,13 @@ All four are written by hand in plain JavaScript with no dependencies, so the co
 
 - **Neural net:** fully connected, 0 to 4 hidden layers of 1 to 12 neurons. He initialization for ReLU-style activations, Xavier for Tanh and Sigmoid. Cross-entropy (Softmax or Sigmoid outputs) or MSE. SGD or Adam, mini-batches.
 - **Logistic regression:** a network with no hidden layers. Two classes use one sigmoid output and an adjustable threshold; three or more use softmax or one-vs-rest. Optional L2 penalty.
-- **Linear SVM:** stochastic gradient steps on the hinge loss with `lambda = 1 / (C * n)`. One-vs-rest for more than two classes. Support vectors are the training rows on or inside the margin.
+- **SVM:** linear, by stochastic gradient steps on the hinge loss with `lambda = 1 / (C * n)`; or with an RBF kernel, trained by kernel Pegasos (rows that violate the margin get their weight α increased). One-vs-rest for more than two classes. Support vectors are the training rows on or inside the margin. Up to 1,200 training rows, the kernel values are cached.
+- **Early stopping** (neural net and logistic regression) holds back 20% of the training rows as a validation set, stops when its loss has not improved for *patience* epochs, and keeps the best weights. The test set is never used for this.
 - **KNN:** no training. Euclidean or Manhattan distance, equal or distance-weighted votes. Train accuracy is shown as leave-one-out accuracy (for up to 1,500 training rows).
 
 Runs are repeatable: the split and the starting weights come from the **Seed** setting.
+
+Training runs in a background worker (`js/train-worker.js`) so the page stays responsive on large datasets. The page keeps its own copy of the model, updated with the weights the worker sends after each epoch, for drawing and predicting. The worker uses the same code and seed, so results are identical to training on the page (`trainer.html?worker=0` does that, and the tests check the two match). If a worker can't start, the page trains by itself. **Compare all four** also trains in workers.
 
 ## Running locally
 
@@ -172,12 +198,17 @@ What they cover:
 - **`tests/unit/csv.test.mjs`:** which cells count as numbers (and which do not: `NaN`, `Infinity`, hex, `1,000`, `=1+1`, `@SUM(…)`…), quoting and delimiters, every limit, stripping of control and bidi-override characters, `__proto__`/`constructor` as headers or labels, HTML and script payloads kept as plain strings, and a worst-case timing check so the number check cannot be made slow on purpose.
 - **`tests/unit/static.test.mjs`:** fails if any site JavaScript uses `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, string timers or `on…` attributes, and checks every page has a strict Content Security Policy and no inline scripts or handlers.
 - **`tests/unit/params.test.mjs`:** trainer settings in the address: valid ones are read, and script payloads, path tricks, `javascript:` links, out-of-range and malformed numbers, `__proto__` keys and oversized values are all dropped.
-- **`tests/unit/content.test.mjs`:** the notes files: ids, links between topics (no cycles), that every Try it setting is accepted, that every equation renders in KaTeX, and that KaTeX refuses link and HTML commands.
+- **`tests/unit/progress-code.test.mjs`:** codes round-trip, codes for a different topic list are refused, and malformed or hostile codes are refused without changing anything.
+- **`tests/unit/content.test.mjs`:** the notes files: ids, links between topics (no cycles), that every Try it setting is accepted, that every quiz and predict-before prompt is well-formed with a valid answer, that every equation renders in KaTeX, and that KaTeX refuses link and HTML commands.
 - **`tests/unit/format.test.mjs`:** probabilities never show 100% or 0% unless exact (only KNN votes can be), small losses are not rounded to 0, and accuracy never rounds a miss up to 100%.
-- **`tests/unit/models.test.mjs`:** backprop against a numerical gradient, every model learning a separable dataset, probability outputs, PCA.
+- **`tests/unit/generate.test.mjs`:** generated presets are repeatable for a seed, pass the CSV checks, follow the XOR rule without noise, and clamp out-of-range settings.
+- **`tests/unit/models.test.mjs`:** backprop against a numerical gradient for every weight, saved weight snapshots restoring identical predictions, every model learning a separable dataset, the RBF SVM learning Circles where the linear one cannot, probability outputs, PCA.
 - **`tests/browser/sanitize.test.mjs`:** pastes and uploads CSV files whose column names, labels and cells are script, `<img onerror>`, `<svg onload>`, `<iframe srcdoc>`, `javascript:` and template payloads, then goes through every view (table, all four models, training, Predict, PCA, axes, label change). After each step it checks that no payload ran, no dialog opened, the CSP blocked nothing, no external request was made, and no script, iframe, image or `on…` attribute appeared in the page. It also checks binary and oversized uploads are refused, and that the CSP itself blocks inline script.
 - **`tests/browser/predict.test.mjs`:** clicks Predict 20 times for six preset/model pairs and checks each card against the CSV file: the values shown are the ones on the named line, the actual label is that line's label, the highlighted bar is the predicted class, and the verdict says Correct exactly when they match. On XOR it also checks each label against the XOR rule.
-- **`tests/browser/notes.test.mjs`:** opens every topic and checks its equations render; checks the timeline, progress view and saved marks; checks that a hostile page hash or hostile saved marks are ignored; follows sample Try it links and checks the trainer picks up their settings; loads the trainer with hostile addresses and checks it falls back to defaults with nothing run; and checks **Copy link to these settings** round-trips.
+- **`tests/browser/interact.test.mjs`:** the backward pass (steps, gradient sizes, changing the true label), clicking the plot to predict, replay, and drawing points that then load through the CSV checks.
+- **`tests/browser/evaluate.test.mjs`:** the confusion matrix adds up to the row counts and matches the accuracy, the comparison table, early stopping (stops after exactly *patience* epochs without improvement), the Generate button, and the RBF kernel on Circles.
+- **`tests/browser/worker-export.test.mjs`:** the worker and on-page training give identical results (neural net, RBF SVM, and early stopping), and the Save buttons produce valid PNG and SVG files, with hostile column names and labels escaped as text in the SVG.
+- **`tests/browser/notes.test.mjs`:** opens every topic and checks its equations render; checks the timeline, progress view and saved marks; checks that a hostile page hash or hostile saved marks are ignored; follows sample Try it links and checks the trainer picks up their settings; loads the trainer with hostile addresses and checks it falls back to defaults with nothing run; and checks **Copy link to these settings** round-trips. It also answers self-check questions and applies the suggested mark, checks predict-before prompts hide the link until answered, drives both widgets, and round-trips a progress code while refusing a hostile one.
 
 `.github/workflows/validate.yml` runs the data check and the tests on pushes to `main` and on pull requests. GitHub Pages does not need it.
 

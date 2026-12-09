@@ -56,6 +56,11 @@ describe('parseParams: hostile or broken addresses are ignored', () => {
     'constructor key': 'constructor=x',
     'encoded script': 'model=%3Cscript%3E',
     'whitespace around value': 'model=%20nn%20',
+    'unknown kernel': 'kernel=poly',
+    'gamma too large': 'gamma=999',
+    'patience too small': 'patience=1',
+    'points not a step of 50': 'points=125',
+    'noise out of range': 'noise=0.9',
   };
   for (const [name, q] of Object.entries(cases)) {
     test(name, () => {

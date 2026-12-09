@@ -46,6 +46,16 @@ export class LogisticRegression {
     return p.indexOf(Math.max(...p));
   }
 
+  /** One example's forward and backward pass, in the same shape as NeuralNet.backprop. */
+  backprop(x, yi) {
+    const a = this.outputs(x);
+    const target = this.binary ? [yi === 1 ? 1 : 0] : a.map((_, k) => (k === yi ? 1 : 0));
+    return { as: [x, a], deltas: [a.map((ak, k) => ak - target[k])], loss: this.sampleLoss(x, yi) };
+  }
+
+  getState() { return { W: this.W.map((r) => r.slice()), b: this.b.slice() }; }
+  setState(s) { this.W = s.W.map((r) => r.slice()); this.b = s.b.slice(); }
+
   sampleLoss(x, yi) {
     const a = this.outputs(x);
     if (this.binary) return yi === 1 ? -Math.log(a[0] + EPS) : -Math.log(1 - a[0] + EPS);

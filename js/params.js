@@ -32,16 +32,26 @@ export const SPEC = Object.freeze({
   out: enumOf('softmax', 'sigmoid', 'linear'),
   loss: enumOf('ce', 'mse'),
   opt: enumOf('adam', 'sgd'),
-  // logistic regression
+  // L2 penalty (neural net and logistic regression)
   l2: enumOf('0', '0.001', '0.01', '0.1'),
   thr: num(0.05, 0.95),
   mc: enumOf('softmax', 'ovr'),
   // svm
   c: num(0.01, 100),
+  kernel: enumOf('linear', 'rbf'),
+  gamma: num(0.1, 20),
+  // early stopping (neural net and logistic regression)
+  early: bool,
+  patience: int(5, 200),
+  // generated versions of the 2-feature presets
+  points: int(50, 1000, 50),
+  noise: num(0, 0.5),
   // knn
   k: int(1, 25),
   metric: enumOf('euclidean', 'manhattan'),
   weight: enumOf('uniform', 'distance'),
+  // worker=0 trains on the page instead of in a background worker (for testing and old browsers)
+  worker: bool,
   // where the link came from (a notes topic id)
   from: { type: 'slug' },
 });

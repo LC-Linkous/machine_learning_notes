@@ -2,7 +2,7 @@
 
 import { INK, MUTED } from './palette.js';
 
-export function drawLossChart(canvas, train, test, maxEpochs) {
+export function drawLossChart(canvas, train, test, maxEpochs, marker = null, extra = null) {
   const ctx = canvas.getContext('2d');
   const cssW = canvas.clientWidth || 300, cssH = canvas.clientHeight || 130;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -37,4 +37,13 @@ export function drawLossChart(canvas, train, test, maxEpochs) {
   };
   line(train, false);
   line(test, true);
+  if (extra && extra.length) {
+    ctx.save(); ctx.globalAlpha = 0.55; line(extra, true); ctx.restore();
+  }
+  if (marker != null) {
+    // replay position
+    const x = L + (marker / xMax) * w;
+    ctx.save(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + h); ctx.stroke(); ctx.restore();
+  }
 }

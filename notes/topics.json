@@ -50,7 +50,31 @@
           }
         }
       ],
-      "requires": []
+      "requires": [],
+      "quiz": [
+        {
+          "q": "In supervised classification, what does each training example come with?",
+          "options": [
+            "Only its features",
+            "Its features and the correct label",
+            "Only a label",
+            "A loss value"
+          ],
+          "answer": 1,
+          "explain": "Supervised learning learns from examples that are paired with the right answer."
+        },
+        {
+          "q": "Why do we care most about how a model does on examples it has never seen?",
+          "options": [
+            "Training data is usually wrong",
+            "The goal is to predict new cases, and a model can simply memorise its training data",
+            "Unseen examples are easier",
+            "We don't; training accuracy is the goal"
+          ],
+          "answer": 1,
+          "explain": "A model that memorises can score perfectly on its training data and still fail on anything new."
+        }
+      ]
     },
     {
       "id": "data-and-splits",
@@ -91,6 +115,30 @@
             "k": 3,
             "split": 90
           }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "When normalizing, where should the mean and standard deviation come from?",
+          "options": [
+            "All rows",
+            "The training rows only",
+            "The test rows only",
+            "Any ten rows"
+          ],
+          "answer": 1,
+          "explain": "Using test rows to set the scaling leaks information about the test set into training."
+        },
+        {
+          "q": "With a 90/10 split of 200 rows, why does test accuracy jump around between seeds?",
+          "options": [
+            "The model changes size",
+            "There are only 20 test rows, so each one is worth 5% of the score",
+            "Normalizing stops working",
+            "The labels change"
+          ],
+          "answer": 1,
+          "explain": "A small test set gives a noisy estimate: one row more or less correct moves the score a lot."
         }
       ]
     },
@@ -149,6 +197,29 @@
             "loss": "mse",
             "train": true
           }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "The model says 99% class A, but the answer is class B. Which loss punishes this more?",
+          "options": [
+            "Cross-entropy",
+            "Mean squared error",
+            "They punish it the same"
+          ],
+          "answer": 0,
+          "explain": "Cross-entropy is −log(0.01) ≈ 4.6 and keeps growing as the wrong answer gets more confident; squared error on probabilities can never be large."
+        },
+        {
+          "q": "A point is on the correct side of an SVM's boundary with a margin of at least 1. What is its hinge loss?",
+          "options": [
+            "0",
+            "1",
+            "Small but never 0",
+            "It depends on the learning rate"
+          ],
+          "answer": 0,
+          "explain": "max(0, 1 − t·f(x)) is 0 once t·f(x) ≥ 1, so the point stops affecting training."
         }
       ]
     },
@@ -221,7 +292,32 @@
             "train": true
           }
         }
-      ]
+      ],
+      "quiz": [
+        {
+          "q": "What happens if the learning rate is far too large?",
+          "options": [
+            "Training is slower but safer",
+            "Steps overshoot the minimum and the loss can grow",
+            "Nothing; only the direction matters",
+            "The model gets more parameters"
+          ],
+          "answer": 1,
+          "explain": "Each step jumps past the bottom of the valley; if the jumps grow, training diverges."
+        },
+        {
+          "q": "Why use mini-batches instead of the whole dataset for every step?",
+          "options": [
+            "They give the exact gradient",
+            "Many cheaper, slightly noisy steps per epoch often make faster progress",
+            "They remove the need for a learning rate",
+            "They prevent overfitting completely"
+          ],
+          "answer": 1,
+          "explain": "A mini-batch gradient is an estimate, but you get many updates per pass through the data."
+        }
+      ],
+      "widget": "gradient-descent"
     },
     {
       "id": "logistic-regression",
@@ -263,6 +359,15 @@
             "preset": "xor",
             "model": "logreg",
             "train": true
+          },
+          "ask": {
+            "question": "Will logistic regression get above 60% on XOR?",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "answer": 1,
+            "explain": "Its boundary is one straight line, so it cannot separate opposite corners."
           }
         },
         {
@@ -274,6 +379,30 @@
             "mc": "softmax",
             "train": true
           }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "What shape is logistic regression's decision boundary with two features?",
+          "options": [
+            "A straight line",
+            "A circle",
+            "Any curve",
+            "A set of rectangles"
+          ],
+          "answer": 0,
+          "explain": "The boundary is where w·x + b = 0, which is a straight line in two dimensions."
+        },
+        {
+          "q": "Raising the threshold from 0.5 to 0.8 makes the model…",
+          "options": [
+            "predict class 1 less often",
+            "predict class 1 more often",
+            "always more accurate",
+            "train faster"
+          ],
+          "answer": 0,
+          "explain": "A point now needs p(class 1) ≥ 0.8 to be called class 1, so fewer points qualify."
         }
       ]
     },
@@ -288,7 +417,7 @@
       "points": [
         "C sets the trade-off: small C allows a wider margin with some mistakes; large C fights for every training point.",
         "An SVM gives a score, not a probability.",
-        "Kernels (such as RBF) let SVMs draw curved boundaries. The trainer only has the linear version for now."
+        "Kernels (such as RBF) let SVMs draw curved boundaries: the score becomes a weighted sum of similarities to training rows instead of a straight line."
       ],
       "equations": [
         {
@@ -298,6 +427,10 @@
         {
           "tex": "\\text{margin width} = \\frac{2}{\\lVert \\mathbf{w} \\rVert}",
           "caption": "Smaller weights mean a wider margin."
+        },
+        {
+          "tex": "K(\\mathbf{x}, \\mathbf{x}') = \\exp\\bigl(-\\gamma\\,\\lVert \\mathbf{x} - \\mathbf{x}' \\rVert^2\\bigr), \\qquad f(\\mathbf{x}) = \\sum_i \\alpha_i t_i K(\\mathbf{x}_i, \\mathbf{x})",
+          "caption": "RBF kernel and the kernel SVM's score. Larger γ makes each training row's influence more local."
         }
       ],
       "tryIt": [
@@ -328,7 +461,64 @@
             "preset": "circles",
             "model": "svm",
             "train": true
+          },
+          "ask": {
+            "question": "Can a linear SVM separate the inner circle from the outer ring?",
+            "options": [
+              "Yes",
+              "No"
+            ],
+            "answer": 1,
+            "explain": "Any straight line cuts through both rings. The RBF kernel link shows the fix."
           }
+        },
+        {
+          "label": "RBF kernel on circles",
+          "note": "The same data with a curved boundary.",
+          "settings": {
+            "preset": "circles",
+            "model": "svm",
+            "kernel": "rbf",
+            "gamma": 2,
+            "epochs": 60,
+            "train": true
+          }
+        },
+        {
+          "label": "Very large γ",
+          "note": "Each point only influences its close neighbours, and the boundary hugs the training data.",
+          "settings": {
+            "preset": "circles",
+            "model": "svm",
+            "kernel": "rbf",
+            "gamma": 20,
+            "epochs": 60,
+            "train": true
+          }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Which training points decide where a linear SVM's boundary ends up?",
+          "options": [
+            "All points equally",
+            "Only the points on or inside the margin (the support vectors)",
+            "Only misclassified test points",
+            "The points farthest from the boundary"
+          ],
+          "answer": 1,
+          "explain": "Points well outside the margin have zero hinge loss and stop pushing on the boundary."
+        },
+        {
+          "q": "Making C much larger tends to…",
+          "options": [
+            "widen the margin and allow more violations",
+            "narrow the margin to fit the training points more closely",
+            "turn the SVM into KNN",
+            "remove the need for a kernel"
+          ],
+          "answer": 1,
+          "explain": "Large C makes every margin violation expensive, so the SVM gives up margin width to avoid them."
         }
       ]
     },
@@ -360,6 +550,15 @@
             "model": "nn",
             "layers": 0,
             "train": true
+          },
+          "ask": {
+            "question": "Will a network with no hidden layer learn XOR if you train it long enough?",
+            "options": [
+              "Yes, given enough epochs",
+              "No, it stays near 50%"
+            ],
+            "answer": 1,
+            "explain": "With no hidden layer the boundary is a single straight line, and XOR needs two. Watch the test accuracy hover around chance."
           }
         },
         {
@@ -374,6 +573,30 @@
             ],
             "train": true
           }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Why can't a network with no hidden layer learn XOR?",
+          "options": [
+            "It needs more epochs",
+            "Its boundary is a straight line, and no straight line separates XOR",
+            "XOR has too many features",
+            "Its learning rate is too small"
+          ],
+          "answer": 1,
+          "explain": "XOR's classes sit in opposite corners; separating them needs at least two lines."
+        },
+        {
+          "q": "What does a neuron's bias do?",
+          "options": [
+            "Scales all the weights",
+            "Shifts the boundary so it doesn't have to pass through the origin",
+            "Chooses the activation function",
+            "Normalizes the inputs"
+          ],
+          "answer": 1,
+          "explain": "Without a bias, w·x = 0 always passes through the origin."
         }
       ]
     },
@@ -455,7 +678,32 @@
             "train": true
           }
         }
-      ]
+      ],
+      "quiz": [
+        {
+          "q": "Without any non-linear activation, a deep stack of layers is equivalent to…",
+          "options": [
+            "a single linear layer",
+            "a KNN classifier",
+            "a decision tree",
+            "nothing: it can't compute anything"
+          ],
+          "answer": 0,
+          "explain": "Multiplying linear maps together gives another linear map."
+        },
+        {
+          "q": "Why can sigmoid make deep networks learn slowly?",
+          "options": [
+            "It outputs negative numbers",
+            "Its slope is close to zero for large positive or negative inputs, so gradients shrink",
+            "It is expensive to compute",
+            "It only works with MSE"
+          ],
+          "answer": 1,
+          "explain": "Backprop multiplies by the slope at every layer; slopes near zero make the gradient vanish."
+        }
+      ],
+      "widget": "activations"
     },
     {
       "id": "neural-networks",
@@ -506,6 +754,30 @@
             "train": true
           }
         }
+      ],
+      "quiz": [
+        {
+          "q": "Two runs with the same settings but different seeds end with different accuracy. Why?",
+          "options": [
+            "Different random starting weights and example order (and, in the trainer, a different split) lead to different solutions",
+            "The activation function changes",
+            "The loss function changes",
+            "It's a bug"
+          ],
+          "answer": 0,
+          "explain": "Training is a search that starts from random weights; different starts can end in different places."
+        },
+        {
+          "q": "What does adding a hidden layer let a network do?",
+          "options": [
+            "Train without a loss",
+            "Build new features from the inputs and draw curved boundaries",
+            "Use fewer parameters",
+            "Skip normalizing"
+          ],
+          "answer": 1,
+          "explain": "Hidden neurons combine the inputs into new features that the next layer can separate."
+        }
       ]
     },
     {
@@ -551,6 +823,30 @@
             "train": true
           }
         }
+      ],
+      "quiz": [
+        {
+          "q": "In which direction does backpropagation move through the network?",
+          "options": [
+            "From the input to the output",
+            "From the output back to the input",
+            "In a random order",
+            "Only through the output layer"
+          ],
+          "answer": 1,
+          "explain": "The error starts at the output and is passed back one layer at a time."
+        },
+        {
+          "q": "The gradient for the weight from neuron j into neuron i is…",
+          "options": [
+            "δᵢ × aⱼ: the error signal at neuron i times the activation coming from j",
+            "the weight itself",
+            "the loss divided by the number of weights",
+            "always 1"
+          ],
+          "answer": 0,
+          "explain": "That's the chain rule: how much the loss changes with z_i, times how much z_i changes with the weight."
+        }
       ]
     },
     {
@@ -593,6 +889,16 @@
             "preset": "circles",
             "model": "knn",
             "k": 25
+          },
+          "ask": {
+            "question": "Compared with k = 1, will the k = 25 boundary be…",
+            "options": [
+              "smoother",
+              "more jagged",
+              "about the same"
+            ],
+            "answer": 0,
+            "explain": "Each prediction now averages 25 votes, so individual points stop carving out their own little islands."
           }
         },
         {
@@ -604,6 +910,30 @@
             "k": 5,
             "normalize": false
           }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "What happens to KNN's boundary as k grows?",
+          "options": [
+            "It gets smoother",
+            "It gets more jagged",
+            "Nothing changes",
+            "It becomes exactly straight"
+          ],
+          "answer": 0,
+          "explain": "Each vote averages over more neighbours, so single noisy points matter less."
+        },
+        {
+          "q": "Why does normalizing matter so much for KNN?",
+          "options": [
+            "KNN needs probabilities",
+            "Otherwise distances are dominated by features with large ranges",
+            "It speeds up training",
+            "It changes k"
+          ],
+          "answer": 1,
+          "explain": "A feature measured in thousands swamps one measured in fractions when you add up squared differences."
         }
       ]
     },
@@ -641,6 +971,30 @@
             "pca": true
           }
         }
+      ],
+      "quiz": [
+        {
+          "q": "What do the first two principal components keep?",
+          "options": [
+            "The two directions in which the data spreads the most",
+            "The two features that best predict the labels",
+            "The two original columns with the largest values",
+            "The class means"
+          ],
+          "answer": 0,
+          "explain": "PCA looks only at the spread of the features, not at the labels."
+        },
+        {
+          "q": "Why can a PCA plot hide how well the classes separate?",
+          "options": [
+            "PCA ignores the labels, so the directions of greatest spread may not be the ones that separate the classes",
+            "PCA deletes the label column",
+            "PCA only works with 2 features",
+            "It can't; PCA always shows separation"
+          ],
+          "answer": 0,
+          "explain": "Classes can differ along a direction with little overall spread, which PCA drops."
+        }
       ]
     },
     {
@@ -654,7 +1008,8 @@
       "points": [
         "Watch the gap between the train and test loss curves.",
         "Less capacity, more data, stopping early and L2 penalties all help.",
-        "An L2 penalty pulls weights towards zero."
+        "An L2 penalty pulls weights towards zero.",
+        "Early stopping holds back part of the training data as a validation set and stops when its loss stops improving. It must not use the test set, or the test score is no longer a fair check."
       ],
       "equations": [
         {
@@ -694,6 +1049,73 @@
             "epochs": 2000,
             "train": true
           }
+        },
+        {
+          "label": "Noisy data with early stopping",
+          "note": "A noisier spiral. Training stops when the validation loss stops improving and keeps the best weights.",
+          "settings": {
+            "preset": "spiral",
+            "points": 300,
+            "noise": 0.12,
+            "split": 60,
+            "model": "nn",
+            "layers": 3,
+            "neurons": [
+              12,
+              12,
+              12
+            ],
+            "lr": "0.01",
+            "epochs": 2000,
+            "early": true,
+            "patience": 50,
+            "train": true
+          }
+        },
+        {
+          "label": "Same network with L2",
+          "note": "An L2 penalty of 0.01 instead of early stopping.",
+          "settings": {
+            "preset": "spiral",
+            "points": 300,
+            "noise": 0.12,
+            "split": 60,
+            "model": "nn",
+            "layers": 3,
+            "neurons": [
+              12,
+              12,
+              12
+            ],
+            "lr": "0.01",
+            "l2": "0.01",
+            "epochs": 1000,
+            "train": true
+          }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "Which sign suggests overfitting?",
+          "options": [
+            "Training loss keeps falling while test loss rises",
+            "Both losses fall together",
+            "Both losses stay high",
+            "Test accuracy is higher than training accuracy"
+          ],
+          "answer": 0,
+          "explain": "The model is getting better at its training data and worse at new data."
+        },
+        {
+          "q": "Why does early stopping use a validation set instead of the test set?",
+          "options": [
+            "The test set is too small",
+            "If the test set decides when to stop, the test score is no longer an honest check",
+            "Validation sets are always bigger",
+            "It doesn't matter"
+          ],
+          "answer": 1,
+          "explain": "Anything used to make training decisions stops being unseen data."
         }
       ]
     },
@@ -707,6 +1129,7 @@
       "summary": "Accuracy on the test set is the simplest score, but it can hide what is going wrong. Looking at individual predictions and their confidence tells you more.",
       "points": [
         "With unbalanced classes, high accuracy can come from always guessing the common class.",
+        "A confusion matrix shows which classes get mixed up with which; accuracy alone hides that.",
         "A confident wrong answer is worse than an unsure one, which is what cross-entropy measures.",
         "Compare models on the same split and seed."
       ],
@@ -725,6 +1148,39 @@
             "model": "logreg",
             "train": true
           }
+        },
+        {
+          "label": "Compare all four models",
+          "note": "Iris again: click 'Compare all four' in the Model bar.",
+          "settings": {
+            "preset": "iris",
+            "model": "nn",
+            "epochs": 100
+          }
+        }
+      ],
+      "quiz": [
+        {
+          "q": "95% of a dataset is class A. A model that always answers A gets…",
+          "options": [
+            "95% accuracy while being useless for class B",
+            "50% accuracy",
+            "0% accuracy",
+            "no accuracy at all"
+          ],
+          "answer": 0,
+          "explain": "Accuracy can look excellent on unbalanced data; the confusion matrix shows the problem."
+        },
+        {
+          "q": "What does an off-diagonal cell in a confusion matrix count?",
+          "options": [
+            "Rows predicted correctly",
+            "Rows of the row's true class that were predicted as the column's class",
+            "The number of features",
+            "Training epochs"
+          ],
+          "answer": 1,
+          "explain": "The diagonal is correct; everything else is a specific kind of mistake."
         }
       ]
     }

@@ -19,6 +19,8 @@ export class KNN {
   }
 
   trainEpoch() { return null; }
+  getState() { return {}; }
+  setState() {}
   loss() { return null; }
 
   distance(x, i) {

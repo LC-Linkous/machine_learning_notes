@@ -132,3 +132,26 @@ input[type="checkbox"] { accent-color: var(--ink); width: 15px; height: 15px; ma
 .from-banner-wrap { padding-top: 16px; }
 .from-banner { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 14px; border: 1px solid #c7d6f7; background: #eef3fd; border-radius: 8px; font-size: 13px; }
 .push-right { margin-left: auto; }
+.replay { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.replay input[type="range"] { flex: 1 1 200px; min-width: 120px; }
+.pass-seg { min-width: 260px; }
+.sm-select { height: 30px; width: auto; padding: 0 6px; }
+.draw-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; background: #fff8eb; border: 1px solid #e7d3a8; border-radius: 8px; padding: 8px 10px; }
+.draw-seg { min-width: 200px; }
+.draw-seg button { display: inline-flex; gap: 4px; align-items: center; justify-content: center; }
+.plot { cursor: crosshair; touch-action: none; }
+.g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) { .g5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.input.w60 { width: 64px; height: 30px; }
+.gen-box { border-top: 1px solid var(--line-soft); padding-top: 10px; margin-top: 10px; }
+.seg.tiny button { min-height: 24px; font-size: 11px; padding: 0 8px; }
+.cm-wrap { overflow-x: auto; }
+.cm { border-collapse: collapse; font-size: 12px; margin: 0 auto; }
+.cm th { font-weight: 500; color: var(--muted); padding: 4px 6px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm td { font-family: var(--mono); text-align: center; min-width: 40px; height: 32px; border: 1px solid #fff; }
+.cm td.diag { outline: 1.5px solid var(--good); outline-offset: -2px; }
+.cm .corner { font-size: 10px; text-align: left; }
+.compare-box { border: 1px solid var(--line-soft); border-radius: 8px; padding: 10px 12px; background: #fafaf8; display: flex; flex-direction: column; gap: 6px; }
+.compare-table td, .compare-table th { white-space: nowrap; }
+.compare-table tr.best td { font-weight: 700; }

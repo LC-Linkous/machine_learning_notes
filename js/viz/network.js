@@ -13,6 +13,7 @@ function el(name, attrs = {}, parent = null) {
   return e;
 }
 const trunc = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const fmtSmall = (v) => (v !== 0 && Math.abs(v) < 0.01 ? v.toExponential(1).replace('-', '−').replace('e-', 'e−') : fmt(v));
 const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)).replace('-', '−');
 
 export class NetworkView {
@@ -115,6 +116,7 @@ export class NetworkView {
    * layers: [{ W, b }]. trace (optional): { as: activations per layer, upTo: last layer to light up }.
    */
   update(layers, trace = null) {
+    if (trace && trace.mode === 'backward') { this.updateBackward(layers, trace); return; }
     let maxAbs = 1e-9;
     layers.forEach((_, l) => this.matrix(layers, l).forEach((r) => r.forEach((w) => { maxAbs = Math.max(maxAbs, Math.abs(w)); })));
     layers.forEach((L, l) => {
@@ -170,6 +172,59 @@ export class NetworkView {
 
     if (trace && trace.upTo === last && trace.picked != null) {
       const p = this.nodes[last][trace.picked];
+      this.ring.setAttribute('cx', p.shape.getAttribute('cx'));
+      this.ring.setAttribute('cy', p.shape.getAttribute('cy'));
+      this.ring.setAttribute('visibility', 'visible');
+    } else this.ring.setAttribute('visibility', 'hidden');
+  }
+
+  /**
+   * Backward pass: trace = { as, deltas, from, target }.
+   * Layers from `from` onwards show their error signal δ; edges into them show the gradient
+   * δ_i · a_j. Sizes use one scale for the whole network, so vanishing gradients look thin.
+   */
+  updateBackward(layers, trace) {
+    const { as, deltas, from } = trace;
+    const grads = layers.map((_, l) => {
+      const aPrev = this.opts.biasNode && l === 0 ? [...as[0], 1] : as[l];
+      return deltas[l].map((d) => aPrev.map((a) => d * a));
+    });
+    let maxG = 1e-12, maxD = 1e-12;
+    grads.forEach((G) => G.forEach((r) => r.forEach((g) => { maxG = Math.max(maxG, Math.abs(g)); })));
+    deltas.forEach((D) => D.forEach((d) => { maxD = Math.max(maxD, Math.abs(d)); }));
+    grads.forEach((G, l) => G.forEach((row, i) => row.forEach((g, j) => {
+      const e = this.edges[l][i][j];
+      const lit = l + 1 >= from;
+      const mag = Math.abs(g) / maxG;
+      e.line.setAttribute('stroke', g >= 0 ? POS : NEG);
+      e.line.setAttribute('stroke-dasharray', g >= 0 ? '' : '6 4');
+      e.line.setAttribute('stroke-width', (0.6 + 5 * mag).toFixed(2));
+      e.line.setAttribute('stroke-opacity', lit ? (0.2 + 0.75 * Math.sqrt(mag)).toFixed(2) : '0.06');
+      e.title.textContent = `gradient ${fmtSmall(g)}`;
+    })));
+    for (const lab of this.edgeLabels) {
+      const g = grads[lab.l][lab.i][lab.j];
+      lab.t.textContent = `∂=${fmtSmall(g)}`;
+    }
+    const last = this.nodes.length - 1;
+    this.nodes.forEach((layer, l) => layer.forEach((n, i) => {
+      if (n.isBias) return;
+      let fill = '#fff', text = '';
+      if (l === 0) text = fmt(as[0][i]);
+      else if (l >= from) {
+        const d = deltas[l - 1][i];
+        const mix = 0.06 + 0.55 * (Math.abs(d) / maxD);
+        fill = d >= 0
+          ? `rgb(${Math.round(255 - 218 * mix)},${Math.round(255 - 156 * mix)},${Math.round(255 - 20 * mix)})`
+          : `rgb(${Math.round(255 - 21 * mix)},${Math.round(255 - 167 * mix)},${Math.round(255 - 243 * mix)})`;
+        text = fmtSmall(d);
+      }
+      n.shape.setAttribute('fill', fill);
+      if (this.r >= 12) n.text.textContent = text;
+      n.title.textContent = l === 0 ? `${this.opts.inputNames[i] ?? `x${i + 1}`} · value ${text}` : `error signal δ ${text || '(not reached yet)'}`;
+    }));
+    if (trace.target != null && from <= last) {
+      const p = this.nodes[last][trace.target];
       this.ring.setAttribute('cx', p.shape.getAttribute('cx'));
       this.ring.setAttribute('cy', p.shape.getAttribute('cy'));
       this.ring.setAttribute('visibility', 'visible');

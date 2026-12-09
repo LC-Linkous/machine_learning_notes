@@ -13,6 +13,9 @@ import { drawLossChart } from './viz/charts.js';
 import { CLASS_COLORS, markerSvg } from './viz/palette.js';
 import { parseParams, buildQuery } from './params.js';
 import { formatProb, formatLoss, formatAccuracy } from './format.js';
+import { generateCsv, GENERATORS } from './generate.js';
+import { TrainClient } from './train-client.js';
+import { downloadBlob, canvasToPng, svgToSvgBlob, svgToPng } from './viz/export.js';
 
 // ---------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
@@ -62,6 +65,7 @@ const S = {
   modelType: 'nn', model: null, epoch: 0, history: { train: [], test: [] },
   running: false, neurons: [4, 4],
   pred: null, fw: null, fwTimer: null, recent: [], knnMetrics: null,
+  scaler: null, fitX: [], fitY: [], valX: [], valY: [], early: null, generated: null, compareToken: 0, snaps: [], viewModel: null, viewSnap: null, draw: { active: false, pts: [], cls: 0 },
 };
 
 const net = new NetworkView($('network'));
@@ -77,6 +81,7 @@ async function loadPreset(name) {
     const text = await res.text();
     $('csv-input').value = text;
     for (const b of document.querySelectorAll('.preset')) b.setAttribute('aria-current', String(b.dataset.preset === name));
+    S.generated = null;
     loadText(text);
   } catch (err) {
     showFatal(`Could not load the ${name} preset (${err.message}). If you opened this file directly, serve the folder over HTTP instead.`);
@@ -95,7 +100,7 @@ function loadText(text) {
 }
 
 const clearPresetMark = () => document.querySelectorAll('.preset').forEach((b) => b.setAttribute('aria-current', 'false'));
-$('btn-use-text').addEventListener('click', () => { clearPresetMark(); loadText($('csv-input').value); });
+$('btn-use-text').addEventListener('click', () => { clearPresetMark(); S.generated = null; loadText($('csv-input').value); });
 $('file-input').addEventListener('change', async (e) => {
   const file = e.target.files && e.target.files[0];
   e.target.value = '';
@@ -103,11 +108,29 @@ $('file-input').addEventListener('change', async (e) => {
   if (file.size > LIMITS.maxBytes) { showFatal(`That file is ${(file.size / 1e6).toFixed(1)} MB. The limit is ${LIMITS.maxBytes / 1e6} MB.`); return; }
   const text = await file.text();
   clearPresetMark();
+  S.generated = null;
   $('csv-input').value = text.length <= 200_000 ? text : '';
   if (text.length > 200_000) $('csv-input').placeholder = `Loaded ${file.name} (too long to show here)`;
   loadText(text);
 });
-document.querySelectorAll('.preset').forEach((b) => b.addEventListener('click', () => loadPreset(b.dataset.preset)));
+document.querySelectorAll('.preset[data-preset]').forEach((b) => b.addEventListener('click', () => loadPreset(b.dataset.preset)));
+
+// Generated versions of the 2-feature presets
+$('gen-points').addEventListener('input', () => { $('gen-points-out').textContent = $('gen-points').value; });
+$('gen-noise').addEventListener('input', () => { $('gen-noise-out').textContent = Number($('gen-noise').value).toFixed(2); });
+function loadGenerated(name, points, noise) {
+  const csv = generateCsv(name, points, noise, seed());
+  $('csv-input').value = csv;
+  clearPresetMark();
+  S.generated = { name, points, noise };
+  loadText(csv);
+  showDataSource(`Generated ${name}: ${points} points, noise ${noise.toFixed(2)}, seed ${seed()}`);
+}
+function showDataSource(text) {
+  const box = $('parse-status');
+  if (!box.hidden && !box.classList.contains('error')) box.insertBefore(make('div', { cls: 'hint', text }), box.firstChild);
+}
+$('btn-generate').addEventListener('click', () => loadGenerated($('gen-name').value, Number($('gen-points').value), Number($('gen-noise').value)));
 
 // Data tabs
 const tabs = ['paste', 'table', 'presets'];
@@ -198,6 +221,7 @@ const seed = () => Math.max(0, Math.floor(Number($('seed').value) || 0));
 
 function rebuildDataset() {
   stopTraining();
+  if (!$('compare-box').hidden) { S.compareToken++; $('compare-box').hidden = true; $('btn-compare').disabled = false; }
   if (!S.parsed) return;
   const ds = buildDataset(S.parsed, S.featureCols, S.targetCol);
   S.ds = ds;
@@ -210,6 +234,7 @@ function rebuildDataset() {
   const d = ds.featureNames.length;
   const normalize = $('normalize').checked || S.pcaOn;
   const scaler = normalize ? fitScaler(split.train.map((i) => ds.X[i])) : identityScaler(d);
+  S.scaler = scaler;
   S.Xm = ds.X.map(scaler.transform);
   S.trainX = S.trainIdx.map((i) => S.Xm[i]); S.trainY = S.trainIdx.map((i) => ds.y[i]);
   S.testX = S.testIdx.map((i) => S.Xm[i]); S.testY = S.testIdx.map((i) => ds.y[i]);
@@ -267,7 +292,7 @@ $('seed').addEventListener('change', rebuildDataset);
 // ---------------------------------------------------------------- models
 const modelSeg = $('model-seg');
 bindSeg(modelSeg, (v) => { S.modelType = v; rebuildModel(); });
-const TITLES = { nn: '2 · Neural net', logreg: '2 · Logistic regression', svm: '2 · Linear SVM', knn: '2 · K-nearest neighbours' };
+const TITLES = { nn: '2 · Neural net', logreg: '2 · Logistic regression', svm: '2 · Support vector machine', knn: '2 · K-nearest neighbours' };
 const NOTES = {
   nn: 'Changing the shape rebuilds the network and resets the weights',
   logreg: 'Same as a neural net with 0 hidden layers',
@@ -282,40 +307,74 @@ function nnConfig() {
   if (output === 'linear') lossSel.value = 'mse';
   return {
     hidden: S.neurons.slice(), activation: segValue($('nn-act')), output, loss: lossSel.value,
-    lr: Number($('nn-lr').value), optimizer: $('nn-opt').value, batchSize: Number($('nn-bs').value) || 0,
+    lr: Number($('nn-lr').value), optimizer: $('nn-opt').value, batchSize: Number($('nn-bs').value) || 0, l2: Number($('nn-l2').value),
   };
 }
 function lrConfig() {
   return { lr: Number($('lr-lr').value), batchSize: Number($('lr-bs').value) || 0, l2: Number($('lr-l2').value), multiclass: segValue($('lr-mc')), threshold: Number($('lr-thr').value) };
 }
-function svmConfig() { return { C: 10 ** Number($('svm-c').value), lr: Number($('svm-lr').value) }; }
+function svmConfig() {
+  return { C: 10 ** Number($('svm-c').value), lr: Number($('svm-lr').value), kernel: segValue($('svm-kernel')), gamma: Number((10 ** Number($('svm-gamma').value)).toFixed(2)) };
+}
 function knnConfig() {
   const k = Math.max(1, Math.min(25, Math.floor(Number($('knn-k').value) || 1)));
   return { k: Math.min(k, Math.max(1, S.trainX.length - 1)), metric: segValue($('knn-metric')), weighting: segValue($('knn-weight')) };
 }
 
+/** Training rows actually used for fitting: all of them, or 80% when early stopping holds back a validation set. */
+function splitForEarlyStopping(t) {
+  const early = (t === 'nn' || t === 'logreg') && $('early-stop').checked && S.trainX.length >= 20;
+  if (!early) return { fitX: S.trainX, fitY: S.trainY, valX: [], valY: [], early: false };
+  const order = Array.from({ length: S.trainX.length }, (_, i) => i);
+  const rng = makeRng(seed() + 2);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const nVal = Math.max(1, Math.round(order.length * 0.2));
+  const val = order.slice(0, nVal), fit = order.slice(nVal);
+  return { fitX: fit.map((i) => S.trainX[i]), fitY: fit.map((i) => S.trainY[i]), valX: val.map((i) => S.trainX[i]), valY: val.map((i) => S.trainY[i]), early: true };
+}
+
+function makeModel(t, fitX, fitY) {
+  const d = S.ds.featureNames.length, K = S.ds.classes.length;
+  const rng = makeRng(seed() + 1);
+  let m;
+  if (t === 'nn') m = new NeuralNet(nnConfig(), d, K, rng);
+  else if (t === 'logreg') m = new LogisticRegression(lrConfig(), d, K, rng);
+  else if (t === 'svm') { m = new LinearSVM(svmConfig(), d, K, rng); m.setTraining(fitX, fitY); }
+  else { m = new KNN(knnConfig(), d, K); m.fit(fitX, fitY); }
+  if ('batchSize' in m.cfg && !m.cfg.batchSize) m.cfg.batchSize = fitX.length;
+  return m;
+}
+
 function rebuildModel() {
   stopTraining();
   clearPrediction();
+  if (S.draw.active) exitDraw();
   applyModelVisibility();
   if (!S.ready) return;
   const d = S.ds.featureNames.length, K = S.ds.classes.length;
-  const rng = makeRng(seed() + 1);
   const t = S.modelType;
-  if (t === 'nn') S.model = new NeuralNet(nnConfig(), d, K, rng);
-  else if (t === 'logreg') S.model = new LogisticRegression(lrConfig(), d, K, rng);
-  else if (t === 'svm') S.model = new LinearSVM(svmConfig(), d, K, rng);
-  else { S.model = new KNN(knnConfig(), d, K); S.model.fit(S.trainX, S.trainY); }
-  if ('batchSize' in S.model.cfg && !S.model.cfg.batchSize) S.model.cfg.batchSize = S.trainX.length;
-  if (t === 'svm') S.model.nTrain = S.trainX.length;
+  const sp = splitForEarlyStopping(t);
+  Object.assign(S, { fitX: sp.fitX, fitY: sp.fitY, valX: sp.valX, valY: sp.valY });
+  S.early = sp.early ? { patience: patience(), best: Infinity, bestEpoch: 0, bestState: null, stopped: false, restored: null } : null;
+  S.model = makeModel(t, S.fitX, S.fitY);
+  S.buildToken = (S.buildToken || 0) + 1;
+  trainer.initPromise = startWorkerJob();
 
   S.epoch = 0;
-  S.history = { train: [], test: [] };
+  S.history = { train: [], test: [], val: [] };
   if (S.model.trainable) {
-    S.history.train.push(S.model.loss(S.trainX, S.trainY));
+    S.history.train.push(S.model.loss(S.fitX, S.fitY));
     S.history.test.push(S.model.loss(S.testX, S.testY));
+    if (S.early) S.history.val.push(S.model.loss(S.valX, S.valY));
   }
+  $('train-note').hidden = !S.early;
+  $('train-note').textContent = S.early ? `Early stopping: ${S.valX.length} of the ${S.trainX.length} training rows are held back as a validation set (faint dashed line). Training stops when its loss has not improved for ${S.early.patience} epochs, and the best weights are kept.` : '';
+  $('loss-legend').textContent = S.early ? '— train · - - test · faint - - validation' : '— train · - - test';
   S.knnMetrics = null;
+  S.knnCm = null;
+  S.snaps = [];
+  exitReplay();
+  recordSnapshot();
   $('nn-in').value = d;
   $('nn-out').value = K;
   $('lr-thr').disabled = K !== 2;
@@ -342,6 +401,7 @@ function applyModelVisibility() {
   $('epoch-max').textContent = maxEpochs();
 }
 
+const patience = () => Math.max(5, Math.min(200, Math.floor(Number($('patience').value) || 20)));
 const maxEpochs = () => Math.max(1, Math.min(5000, Math.floor(Number($('epochs').value) || 1)));
 
 function buildNetwork() {
@@ -369,7 +429,8 @@ function buildNetwork() {
 }
 
 function netLayers() {
-  return S.modelType === 'nn' ? S.model.layers : [{ W: S.model.W, b: S.model.b }];
+  const m = cur();
+  return S.modelType === 'nn' ? m.layers : [{ W: m.W, b: m.b }];
 }
 
 // ---------------------------------------------------------------- settings wiring
@@ -410,26 +471,39 @@ $('nn-loss').addEventListener('change', rebuildModel);
 const live = (id, key, map = Number) => $(id).addEventListener('change', () => {
   if (!S.model || !(key in S.model.cfg)) return;
   S.model.cfg[key] = map($(id).value);
-  if (key === 'batchSize' && !S.model.cfg.batchSize) S.model.cfg.batchSize = S.trainX.length;
+  if (key === 'batchSize' && !S.model.cfg.batchSize) S.model.cfg.batchSize = S.fitX.length;
+  if (trainer.gen) trainer.client.setCfg(trainer.gen, S.model.cfg);
 });
 live('nn-lr', 'lr'); live('nn-bs', 'batchSize'); live('nn-opt', 'optimizer', String);
 live('lr-lr', 'lr'); live('lr-bs', 'batchSize'); live('lr-l2', 'l2');
 live('svm-lr', 'lr');
+live('nn-l2', 'l2');
+function showKernelControls() {
+  const rbf = segValue($('svm-kernel')) === 'rbf';
+  $('gamma-box').hidden = !rbf;
+  $('svm-lr-box').hidden = rbf;
+}
+bindSeg($('svm-kernel'), () => { showKernelControls(); rebuildModel(); });
+$('svm-gamma').addEventListener('input', () => { $('svm-gamma-out').textContent = (10 ** Number($('svm-gamma').value)).toFixed(1); });
+$('svm-gamma').addEventListener('change', () => { if (S.modelType === 'svm') rebuildModel(); });
+$('early-stop').addEventListener('change', rebuildModel);
+$('patience').addEventListener('change', () => { $('patience').value = patience(); rebuildModel(); });
 $('lr-thr').addEventListener('input', () => {
   $('lr-thr-out').textContent = Number($('lr-thr').value).toFixed(2);
-  if (S.model && S.modelType === 'logreg') { S.model.cfg.threshold = Number($('lr-thr').value); render(); }
+  if (S.model && S.modelType === 'logreg') { S.model.cfg.threshold = Number($('lr-thr').value); if (trainer.gen) trainer.client.setCfg(trainer.gen, S.model.cfg); render(); }
 });
 bindSeg($('lr-mc'), rebuildModel);
 $('svm-c').addEventListener('input', () => {
   const C = 10 ** Number($('svm-c').value);
   $('svm-c-out').textContent = C >= 10 ? C.toFixed(0) : C >= 1 ? C.toFixed(1) : C.toFixed(2);
-  if (S.model && S.modelType === 'svm') { S.model.cfg.C = C; if (!S.running) render(); }
+  if (S.model && S.modelType === 'svm') { S.model.cfg.C = C; if (trainer.gen) trainer.client.setCfg(trainer.gen, S.model.cfg); if (!S.running) render(); }
 });
 const knnLive = () => {
   if (!S.model || S.modelType !== 'knn') return;
   Object.assign(S.model.cfg, knnConfig());
   $('knn-k').value = S.model.cfg.k;
   S.knnMetrics = null;
+  S.knnCm = null;
   if (S.pred) repredict(); else render();
 };
 $('knn-k').addEventListener('change', knnLive);
@@ -442,31 +516,113 @@ $('epochs').addEventListener('change', () => { $('epochs').value = maxEpochs(); 
 let lastT = 0, carry = 0;
 const speedToEps = () => 0.5 * 1.06 ** Number($('speed').value);
 
-function stepEpoch() {
-  const m = S.model;
-  const tl = m.trainEpoch(S.trainX, S.trainY);
-  S.epoch++;
-  S.history.train.push(tl);
-  S.history.test.push(m.loss(S.testX, S.testY));
+// Training runs in a background worker when one is available (see js/train-worker.js); the page
+// keeps a copy of the model in sync with the weights the worker sends back. Without a worker,
+// or with ?worker=0 in the address, the same epochs run on the page.
+const trainer = { client: null, gen: 0, busy: false, useWorker: true };
+
+function workerReady() { return trainer.useWorker && trainer.client && trainer.client.available; }
+
+async function startWorkerJob() {
+  trainer.gen = 0;
+  if (!workerReady() || !S.model || !S.model.trainable) return;
+  const token = S.buildToken;
+  try {
+    const gen = await trainer.client.init({
+      modelType: S.modelType, cfg: S.model.cfg, nIn: S.ds.featureNames.length, K: S.ds.classes.length, seed: seed(),
+      state: S.model.getState(), fitX: S.fitX, fitY: S.fitY, testX: S.testX, testY: S.testY, valX: S.valX, valY: S.valY,
+    });
+    if (token === S.buildToken) trainer.gen = gen;
+  } catch { trainer.useWorker = false; }
 }
+
+/** Train n epochs on the page. Same result shape as the worker. */
+function localEpochs(n) {
+  const m = S.model, out = [];
+  for (let i = 0; i < n; i++) {
+    const train = m.trainEpoch(S.fitX, S.fitY);
+    // Copy the weights after every epoch: replay and early stopping need each epoch's own weights.
+    out.push({ train, test: m.loss(S.testX, S.testY), val: S.early ? m.loss(S.valX, S.valY) : null, state: m.getState() });
+  }
+  return out;
+}
+
+/** Train up to n epochs (worker or page) and apply the results. Resolves when done. */
+async function trainEpochs(n) {
+  if (trainer.busy) return;
+  n = Math.min(n, maxEpochs() - S.epoch);
+  if (n <= 0) return;
+  trainer.busy = true;
+  const token = S.buildToken;
+  try {
+    if (trainer.initPromise) await trainer.initPromise; // the worker is still receiving the data
+    if (token !== S.buildToken) return;
+    let results;
+    if (workerReady() && trainer.gen) {
+      results = (await trainer.client.run(trainer.gen, n)).epochs;
+    } else {
+      results = localEpochs(n);
+    }
+    if (token !== S.buildToken) return; // the model was rebuilt meanwhile
+    for (const r of results) { if (applyEpoch(r)) break; }
+  } catch {
+    trainer.useWorker = false; // fall back to the page from now on
+  } finally {
+    trainer.busy = false;
+  }
+}
+
+/** Book-keeping after one epoch. Returns true if early stopping ended training. */
+function applyEpoch(r) {
+  const m = S.model;
+  if (r.state) m.setState(r.state);
+  S.epoch++;
+  S.history.train.push(r.train);
+  S.history.test.push(r.test);
+  recordSnapshot(r.state || undefined);
+  const e = S.early;
+  if (e && !e.stopped) {
+    const v = r.val;
+    S.history.val.push(v);
+    if (v < e.best - 1e-7) { e.best = v; e.bestEpoch = S.epoch; e.bestState = r.state || m.getState(); }
+    else if (S.epoch - e.bestEpoch >= e.patience) {
+      // Stop and go back to the weights with the lowest validation loss.
+      if (e.bestState) { m.setState(e.bestState); if (trainer.gen) trainer.client.setState(trainer.gen, e.bestState); }
+      e.stopped = true;
+      e.restored = { train: m.loss(S.fitX, S.fitY), test: m.loss(S.testX, S.testY) };
+      $('train-note').textContent = `Stopped early at epoch ${S.epoch}: validation loss had not improved for ${e.patience} epochs. Using the weights from epoch ${e.bestEpoch}, where it was lowest.`;
+      return true;
+    }
+  }
+  return false;
+}
+const trainingDone = () => S.model && (S.epoch >= maxEpochs() || (S.early && S.early.stopped));
 
 function loop(t) {
   if (!S.running) return;
   const dt = Math.min(0.1, (t - lastT) / 1000);
   lastT = t;
   carry += dt * speedToEps();
-  let n = Math.floor(carry);
-  carry -= n;
-  const start = performance.now();
-  while (n-- > 0 && S.epoch < maxEpochs() && performance.now() - start < 14) stepEpoch();
-  render();
-  if (S.epoch >= maxEpochs()) { stopTraining(); return; }
-  requestAnimationFrame(loop);
+  const n = Math.floor(carry);
+  if (n > 0 && !trainer.busy) {
+    carry -= n;
+    // On the page, keep each frame short; the worker can take a bigger batch.
+    const batch = workerReady() && trainer.gen ? Math.min(n, 50) : n;
+    const before = performance.now();
+    trainEpochs(batch).then(() => {
+      if (!workerReady()) carry = Math.min(carry, 2); // don't pile up epochs if the page is slow
+      render();
+      if (trainingDone()) stopTraining();
+    });
+    void before;
+  }
+  if (S.running && !trainingDone()) requestAnimationFrame(loop);
 }
 
 function startTraining() {
-  if (!S.ready || !S.model.trainable || S.epoch >= maxEpochs()) return;
+  if (!S.ready || !S.model.trainable || trainingDone()) return;
   clearPrediction();
+  exitReplay();
   S.running = true;
   lastT = performance.now();
   carry = 1; // run one epoch straight away so the click feels responsive
@@ -478,8 +634,8 @@ function stopTraining() {
   updateTrainButton();
 }
 function updateTrainButton() {
-  const done = S.model && S.epoch >= maxEpochs();
-  $('train-label').textContent = S.running ? 'Pause' : done ? 'Finished' : S.epoch > 0 ? 'Resume' : 'Train';
+  const done = trainingDone();
+  $('train-label').textContent = S.running ? 'Pause' : done ? (S.early && S.early.stopped ? 'Stopped early' : 'Finished') : S.epoch > 0 ? 'Resume' : 'Train';
   $('btn-train').setAttribute('aria-pressed', String(S.running));
   const icon = $('train-icon');
   clear(icon);
@@ -491,9 +647,11 @@ function updateTrainButton() {
 }
 
 $('btn-train').addEventListener('click', () => (S.running ? stopTraining() : startTraining()));
-$('btn-step').addEventListener('click', () => {
-  if (!S.ready || !S.model.trainable || S.epoch >= maxEpochs()) return;
-  stopTraining(); clearPrediction(); stepEpoch(); render(); updateTrainButton();
+$('btn-step').addEventListener('click', async () => {
+  if (!S.ready || !S.model.trainable || trainingDone() || trainer.busy) return;
+  stopTraining(); clearPrediction(); exitReplay();
+  await trainEpochs(1);
+  render(); updateTrainButton();
 });
 $('btn-reset').addEventListener('click', rebuildModel);
 
@@ -523,6 +681,8 @@ function affineInPlot(f) {
 }
 
 function gridSize() {
+  const m = cur();
+  if (S.modelType === 'svm' && m.kernel === 'rbf') return Math.max(14, Math.min(72, Math.floor(Math.sqrt(2.5e7 / ((m.kernelTerms() || 1) * S.ds.featureNames.length)))));
   if (S.modelType !== 'knn') return 56;
   const cost = S.trainX.length * S.ds.featureNames.length;
   return Math.max(14, Math.min(56, Math.floor(Math.sqrt(2.5e7 / cost))));
@@ -530,17 +690,21 @@ function gridSize() {
 
 function renderPlot() {
   if (!S.ready || !S.plotPts) return;
-  const m = S.model, K = S.ds.classes.length, t = S.modelType;
+  const m = cur(), K = S.ds.classes.length, t = S.modelType;
   if (t === 'knn' && !$('knn-shade').checked) plot.clearShade();
   else plot.computeShade((u, v) => m.predictProba(toModel(u, v)), K, gridSize());
 
   const ov = { rings: [] };
-  if (t === 'svm' && m.binary) {
+  if (t === 'svm' && m.binary && m.kernel === 'rbf' && plot.lastGrid) {
+    // Curved boundary (score 0) and margins (score ±1), traced on the shading grid.
+    const at = (score) => 1 / (1 + Math.exp(-2 * score));
+    ov.contours = [{ segs: plot.contours(at(0)) }, { segs: plot.contours(at(1)), dash: true, width: 1.5 }, { segs: plot.contours(at(-1)), dash: true, width: 1.5 }];
+  } else if (t === 'svm' && m.binary) {
     const L = affineInPlot((x) => m.scores(x)[0]);
     ov.lines = [{ ...L }, { ...L, c: L.c - 1, dash: true, width: 1.5 }, { ...L, c: L.c + 1, dash: true, width: 1.5 }];
   }
   if (t === 'svm') {
-    for (const i of m.supportVectors(S.trainX, S.trainY)) { const p = S.plotPts[S.trainIdx[i]]; ov.rings.push(p); }
+    for (const i of m.supportVectors(S.fitX, S.fitY)) { const p = S.plotPts[S.trainIdx[i]]; ov.rings.push(p); }
   }
   if (t === 'logreg' && m.binary) {
     const thr = m.cfg.threshold;
@@ -548,7 +712,7 @@ function renderPlot() {
     ov.lines = [{ ...L, c: L.c - Math.log(thr / (1 - thr)) }];
   }
   if (S.pred) {
-    const p = S.plotPts[S.pred.row];
+    const p = S.pred.row != null ? S.plotPts[S.pred.row] : S.pred.plotPt;
     if (t === 'knn') {
       ov.query = p;
       ov.neighbors = S.pred.neighbors.map((nb) => S.plotPts[S.trainIdx[nb.index]]);
@@ -617,9 +781,12 @@ function renderLegend() {
 // ---------------------------------------------------------------- main render
 function render() {
   if (!S.ready || !S.model) return;
-  const m = S.model, t = S.modelType;
+  if (S.draw.active) { renderDraw(); return; }
+  const m = cur(), t = S.modelType;
+  const snap = S.viewSnap;
   // Metrics
   const acc = (X, y) => (X.length ? X.reduce((s, x, i) => s + (m.predict(x) === y[i] ? 1 : 0), 0) / X.length : NaN);
+  const restored = !snap && S.early && S.early.stopped ? S.early.restored : null;
   if (t === 'knn') {
     if (!S.knnMetrics) {
       const n = S.trainX.length;
@@ -639,24 +806,148 @@ function render() {
     $('m-train-loss').textContent = '–';
     $('m-test-loss').textContent = '–';
   } else {
-    $('m-train-acc').textContent = formatAccuracy(acc(S.trainX, S.trainY));
+    $('m-train-acc').textContent = formatAccuracy(acc(S.fitX, S.fitY));
     $('m-test-acc').textContent = formatAccuracy(acc(S.testX, S.testY));
-    $('m-train-loss').textContent = formatLoss(S.history.train.at(-1));
-    $('m-test-loss').textContent = formatLoss(S.history.test.at(-1));
-    $('epoch-out').textContent = S.epoch;
-    $('loss-out').textContent = formatLoss(S.history.train.at(-1));
-    drawLossChart($('loss-chart'), S.history.train, S.history.test, maxEpochs());
+    const trainLoss = snap ? snap.train : restored ? restored.train : S.history.train.at(-1);
+    $('m-train-loss').textContent = formatLoss(trainLoss);
+    $('m-test-loss').textContent = formatLoss(snap ? snap.test : restored ? restored.test : S.history.test.at(-1));
+    $('epoch-out').textContent = snap ? snap.epoch : S.epoch;
+    $('loss-out').textContent = formatLoss(trainLoss);
+    drawLossChart($('loss-chart'), S.history.train, S.history.test, S.early && S.early.stopped ? S.epoch : maxEpochs(), snap ? snap.epoch : restored ? S.early.bestEpoch : null, S.early ? S.history.val : null);
   }
 
-  if (t === 'nn' || t === 'logreg') net.update(netLayers(), S.fw);
+  renderConfusion(m);
+  if (t === 'nn' || t === 'logreg') net.update(netLayers(), passTrace());
   if (t === 'logreg') renderFormula();
   if (t === 'svm') renderSvmSide();
   renderPlot();
   updateTrainButton();
 }
 
+// ---------------------------------------------------------------- compare all four models
+const MODEL_NAMES = { nn: 'Neural net', logreg: 'Logistic regression', svm: 'SVM (linear)', knn: 'KNN' };
+const yieldToPage = () => new Promise((r) => setTimeout(r, 0));
+
+function paramCount(m, t) {
+  if (t === 'nn') return m.layers.reduce((s, L) => s + L.W.length * (L.W[0].length + 1), 0);
+  if (t === 'logreg') return m.W.length * (m.W[0].length + 1);
+  if (t === 'svm') return m.paramCount();
+  return S.trainX.length * S.ds.featureNames.length;
+}
+
+async function compareAll() {
+  if (!S.ready) return;
+  stopTraining();
+  const token = ++S.compareToken;
+  const box = $('compare-box'), table = $('compare-table'), note = $('compare-note');
+  box.hidden = false;
+  $('btn-compare').disabled = true;
+  clear(table);
+  const epochs = maxEpochs();
+  note.textContent = `Training each model for up to ${epochs} epochs on the same ${S.trainX.length} training rows with its current settings…`;
+  const results = [];
+  for (const t of ['nn', 'logreg', 'svm', 'knn']) {
+    const m = makeModel(t, S.trainX, S.trainY);
+    let ms = 0;
+    const client = m.trainable && trainer.useWorker ? new TrainClient() : null;
+    if (client && client.available) {
+      // Train in a separate worker; the page only shows progress.
+      try {
+        const gen = await client.init({ modelType: t, cfg: m.cfg, nIn: S.ds.featureNames.length, K: S.ds.classes.length, seed: seed(), state: m.getState(), fitX: S.trainX, fitY: S.trainY, testX: S.testX, testY: S.testY, valX: [], valY: [] });
+        for (let e = 0; e < epochs; e += 25) {
+          const res = await client.run(gen, Math.min(25, epochs - e));
+          ms += res.ms;
+          m.setState(res.epochs.at(-1).state);
+          if (token !== S.compareToken) { client.terminate(); return; }
+          note.textContent = `Training ${MODEL_NAMES[t]}: epoch ${Math.min(epochs, e + 25)} of ${epochs}…`;
+        }
+      } finally { client.terminate(); }
+    } else {
+      const t0 = performance.now();
+      let sliceStart = performance.now();
+      for (let e = 0; m.trainable && e < epochs; e++) {
+        m.trainEpoch(S.trainX, S.trainY);
+        if (performance.now() - sliceStart > 30) {
+          await yieldToPage(); // keep the page responsive
+          if (token !== S.compareToken) return;
+          note.textContent = `Training ${MODEL_NAMES[t]}: epoch ${e + 1} of ${epochs}…`;
+          sliceStart = performance.now();
+        }
+      }
+      ms = performance.now() - t0;
+    }
+    const acc = (X, y) => X.reduce((a, x, i) => a + (m.predict(x) === y[i] ? 1 : 0), 0) / X.length;
+    const name = t === 'svm' && m.kernel === 'rbf' ? 'SVM (RBF)' : MODEL_NAMES[t];
+    results.push({ t, name, train: t === 'knn' ? null : acc(S.trainX, S.trainY), test: acc(S.testX, S.testY), ms, params: paramCount(m, t) });
+    await yieldToPage();
+    if (token !== S.compareToken) return;
+  }
+  const best = Math.max(...results.map((r) => r.test));
+  table.appendChild(make('thead', {}, [make('tr', {}, ['Model', 'Test acc.', 'Train acc.', 'Time', 'Stored values'].map((h) => make('th', { text: h, attrs: { scope: 'col' } })))]));
+  const body = make('tbody');
+  for (const r of results) {
+    const tr = make('tr', { cls: r.test === best ? 'best' : '' }, [
+      make('td', { text: r.name }), make('td', { text: formatAccuracy(r.test) }), make('td', { text: r.train == null ? '–' : formatAccuracy(r.train) }),
+      make('td', { text: r.ms < 1000 ? `${Math.round(r.ms)} ms` : `${(r.ms / 1000).toFixed(1)} s` }), make('td', { text: r.params.toLocaleString() }),
+    ]);
+    body.appendChild(tr);
+  }
+  table.appendChild(body);
+  note.textContent = `Same split and seed, ${epochs} epochs each (KNN has no training). Bold = best test accuracy. "Stored values" is weights for the neural net and linear models, kernel rows × features for the RBF SVM, and the whole training set for KNN.`;
+  $('btn-compare').disabled = false;
+}
+$('btn-compare').addEventListener('click', compareAll);
+$('compare-close').addEventListener('click', () => { S.compareToken++; $('compare-box').hidden = true; $('btn-compare').disabled = false; });
+
+// ---------------------------------------------------------------- confusion matrix
+bindSeg($('cm-set'), () => render());
+
+function confusionCounts(m, which) {
+  const K = S.ds.classes.length;
+  const cm = Array.from({ length: K }, () => new Array(K).fill(0));
+  const X = which === 'train' ? S.fitX : S.testX, y = which === 'train' ? S.fitY : S.testY;
+  if (S.modelType === 'knn' && which === 'train') {
+    // Leave-one-out, like the train accuracy: a row may not vote for itself.
+    if (X.length > 1500) return null;
+    for (let i = 0; i < X.length; i++) { const v = m.votes(m.neighbors(X[i], i)); cm[y[i]][v.indexOf(Math.max(...v))]++; }
+    return cm;
+  }
+  for (let i = 0; i < X.length; i++) cm[y[i]][m.predict(X[i])]++;
+  return cm;
+}
+
+function renderConfusion(m) {
+  const which = segValue($('cm-set'));
+  const key = `${which}|${S.viewSnap ? S.viewSnap.epoch : S.epoch}`;
+  let cm;
+  if (S.modelType === 'knn') {
+    S.knnCm = S.knnCm || {};
+    cm = S.knnCm[which] !== undefined ? S.knnCm[which] : (S.knnCm[which] = confusionCounts(m, which));
+  } else cm = confusionCounts(m, which);
+  const t = $('cm');
+  clear(t);
+  if (!cm) { t.appendChild(make('caption', { cls: 'hint', text: 'Too many training rows to count leave-one-out.' })); return; }
+  const names = S.ds.classes;
+  const head = make('tr', {}, [make('th', { cls: 'corner', text: 'true ↓ · pred →', attrs: { scope: 'col' } }), ...names.map((c) => make('th', { text: trunc(c, 10), attrs: { scope: 'col', title: c } }))]);
+  t.appendChild(make('thead', {}, [head]));
+  const body = make('tbody');
+  cm.forEach((row, i) => {
+    const total = row.reduce((a, b) => a + b, 0) || 1;
+    const tr = make('tr', {}, [make('th', { text: trunc(names[i], 10), attrs: { scope: 'row', title: names[i] } })]);
+    row.forEach((c, j) => {
+      const td = make('td', { cls: i === j ? 'diag' : '', text: String(c), attrs: { title: `${c} rows of ${names[i]} predicted as ${names[j]}` } });
+      const share = c / total;
+      td.style.background = i === j ? `rgba(21,128,61,${(0.08 + 0.35 * share).toFixed(2)})` : c ? `rgba(185,28,28,${(0.08 + 0.4 * share).toFixed(2)})` : '#fafaf8';
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+  t.appendChild(body);
+  void key;
+}
+
 function renderFormula() {
-  const m = S.model, ds = S.ds;
+  const m = cur(), ds = S.ds;
   const norm = $('normalize').checked ? ' · on normalized inputs' : '';
   if (m.binary) {
     const terms = m.W[0].map((w, j) => ({ w, n: trunc(ds.featureNames[j], 12) }));
@@ -671,8 +962,14 @@ function renderFormula() {
 }
 
 function renderSvmSide() {
-  const m = S.model;
-  if (m.binary) {
+  const m = cur();
+  const rbf = m.kernel === 'rbf';
+  $('svm-terms-box').hidden = !rbf;
+  if (rbf) {
+    $('svm-weights').textContent = `RBF kernel, γ = ${m.cfg.gamma}\nf(x) = Σ αᵢ·tᵢ·K(xᵢ, x) / (λ·steps)`;
+    $('svm-margin').textContent = m.binary ? 'curved: the dashed lines' : 'one per classifier';
+    $('svm-terms').textContent = `${m.kernelTerms()} of ${S.fitX.length}`;
+  } else if (m.binary) {
     const w = m.W[0];
     $('svm-weights').textContent = `w = [${w.slice(0, 6).map((v) => v.toFixed(2)).join(', ')}${w.length > 6 ? ', …' : ''}]\nb = ${fmt(m.b[0])}`;
     $('svm-margin').textContent = Number.isFinite(m.marginWidth()) ? m.marginWidth().toFixed(2) : '–';
@@ -680,44 +977,69 @@ function renderSvmSide() {
     $('svm-weights').textContent = `${m.W.length} classifiers, one per class (one-vs-rest)`;
     $('svm-margin').textContent = 'one per classifier';
   }
-  $('svm-sv').textContent = `${m.supportVectors(S.trainX, S.trainY).length} of ${S.trainX.length}`;
+  $('svm-sv').textContent = `${m.supportVectors(S.fitX, S.fitY).length} of ${S.fitX.length}`;
 }
 
 // ---------------------------------------------------------------- predict
 $('btn-predict').addEventListener('click', () => {
-  if (!S.ready || !S.testIdx.length) return;
+  if (!S.ready || !S.testIdx.length || S.draw.active) return;
   stopTraining();
   const row = S.testIdx[Math.floor(Math.random() * S.testIdx.length)];
   predictRow(row, true);
 });
 
-function repredict() { if (S.pred) predictRow(S.pred.row, false); }
+function repredict() {
+  if (!S.pred) return;
+  if (S.pred.row != null) predictRow(S.pred.row, false);
+  else predictPoint(S.pred.plotPt.x, S.pred.plotPt.y, false);
+}
 
+/** Predict a row of the dataset (a test row from the Predict button). */
 function predictRow(row, addToRecent) {
-  const m = S.model, ds = S.ds, t = S.modelType;
-  const x = S.Xm[row];
-  const proba = m.predictProba(x);
-  const pred = m.predict(x);
-  const actual = ds.y[row];
-  S.pred = { row, pred, actual, proba, neighbors: t === 'knn' ? m.neighbors(x) : null };
+  const ds = S.ds;
+  predictX({ x: S.Xm[row], row, actual: ds.y[row], plotPt: S.plotPts[row], line: ds.lines[row] }, addToRecent);
+}
+
+/** Predict any point on the plot (u, v in plot coordinates). It has no true label. */
+function predictPoint(u, v, addToRecent = true) {
+  predictX({ x: toModel(u, v), row: null, actual: null, plotPt: { x: u, y: v }, line: 'click' }, addToRecent);
+}
+
+function predictX(p, addToRecent) {
+  const m = cur(), t = S.modelType;
+  const proba = m.predictProba(p.x);
+  const pred = m.predict(p.x);
+  S.pred = { ...p, pred, proba, neighbors: t === 'knn' ? m.neighbors(p.x) : null };
   if (addToRecent) {
-    S.recent.unshift({ line: ds.lines[row], pred, actual, conf: proba[pred], exact: t === 'knn' });
+    S.recent.unshift({ line: p.line, pred, actual: p.actual, conf: proba[pred], exact: t === 'knn' });
     S.recent.length = Math.min(S.recent.length, 8);
     renderRecent();
   }
-  renderPredictBox(x);
+  renderPredictBox(p.x);
   if (t === 'knn') renderKnnTable();
-  if (t === 'nn' || t === 'logreg') startForwardPass(x, pred);
+  if (t === 'nn' || t === 'logreg') startPass(p.x, pred);
   else render();
+}
+
+/** Feature values for display: raw for data rows; for clicked points, undo the normalizing. */
+function describePoint(x) {
+  const ds = S.ds, d = ds.featureNames.length;
+  const show = (vals, digits) => ds.featureNames.slice(0, 4).map((n, j) => `${trunc(n, 12)} = ${typeof vals[j] === 'number' ? Number(vals[j].toFixed(digits)) : vals[j]}`).join(' · ') + (d > 4 ? ' · …' : '');
+  if (S.pred.row != null) return { head: `Test row, line ${S.pred.line}`, raw: show(ds.raw[S.pred.row], 6) };
+  const raw = x.map((v, j) => v * S.scaler.std[j] + S.scaler.mean[j]);
+  const where = S.pcaOn ? `PC1 = ${S.pred.plotPt.x.toFixed(2)} · PC2 = ${S.pred.plotPt.y.toFixed(2)}` : show(raw, 3);
+  const note = S.pcaOn ? 'Other components set to 0.' : d > 2 ? 'Features not on the plot are at their training average.' : '';
+  return { head: 'A point you clicked', raw: where, note };
 }
 
 function renderPredictBox(x) {
   const box = $('predict-result');
   clear(box);
-  const { row, pred, actual, proba } = S.pred;
-  const ds = S.ds, m = S.model, t = S.modelType;
-  const vals = ds.featureNames.slice(0, 4).map((n, j) => `${trunc(n, 12)} = ${ds.raw[row][j]}`).join(' · ') + (ds.featureNames.length > 4 ? ' · …' : '');
-  box.appendChild(make('div', { cls: 'row-between wrap-row' }, [make('strong', { text: `Test row, line ${ds.lines[row]}` }), make('span', { cls: 'calc', text: vals })]));
+  const { pred, actual, proba } = S.pred;
+  const ds = S.ds, m = cur(), t = S.modelType;
+  const info = describePoint(x);
+  box.appendChild(make('div', { cls: 'row-between wrap-row' }, [make('strong', { text: info.head }), make('span', { cls: 'calc', text: info.raw })]));
+  if (info.note) box.appendChild(make('p', { cls: 'hint', text: info.note }));
   if ($('normalize').checked) {
     // The model (and the network view) sees the normalized values, so show those too.
     const norm = ds.featureNames.slice(0, 4).map((n, j) => `${trunc(n, 12)} = ${x[j].toFixed(2)}`).join(' · ') + (ds.featureNames.length > 4 ? ' · …' : '');
@@ -733,7 +1055,7 @@ function renderPredictBox(x) {
   if (t === 'svm') {
     const s = m.scores(x);
     if (m.binary) {
-      box.appendChild(make('div', { cls: 'calc', text: `score = w·x + b = ${signed(s[0])} (margin edges at ±1)` }));
+      box.appendChild(make('div', { cls: 'calc', text: `score = ${m.kernel === 'rbf' ? 'Σ α·y·K(x_i, x)' : 'w·x + b'} = ${signed(s[0])} (margin edges at ±1)` }));
       const range = 3, toPct = (v) => ((Math.max(-range, Math.min(range, v)) + range) / (2 * range)) * 100;
       const gauge = make('div', { cls: 'gauge', attrs: { role: 'img', 'aria-label': `Score ${s[0].toFixed(2)} on a scale from −3 to +3; the margin runs from −1 to +1` } });
       const track = make('div', { cls: 'track' }, [make('span'), make('span')]);
@@ -761,18 +1083,23 @@ function renderPredictBox(x) {
     box.appendChild(votes);
     box.appendChild(make('p', { cls: 'hint', text: `k = ${m.cfg.k} · ${m.cfg.weighting === 'distance' ? 'closer neighbours count more' : 'every neighbour counts the same'} · numbers are class indexes` }));
   }
-  if (t === 'nn') box.appendChild(make('p', { cls: 'hint', text: 'Step through the forward pass in the network view.' }));
+  if (t === 'nn') box.appendChild(make('p', { cls: 'hint', text: 'Step through the forward pass in the network view, then switch to the backward pass to see the gradients.' }));
 
   proba.forEach((p, k) => {
     const fill = make('div', { cls: `fill${k === pred ? ' top' : ''}` });
     fill.style.width = `${(p * 100).toFixed(1)}%`;
     box.appendChild(make('div', { cls: 'prob-row' }, [make('span', { cls: 'name', text: ds.classes[k], attrs: { title: ds.classes[k] } }), make('div', { cls: 'bar' }, [fill]), make('span', { cls: 'pct', text: formatProb(p, t === 'knn') })]));
   });
-  const ok = pred === actual;
   const verdict = make('div', { cls: 'verdict' });
   const text = make('span');
-  text.append('Predicted ', make('strong', { text: trunc(ds.classes[pred], 16) }), ' · actual ', make('strong', { text: trunc(ds.classes[actual], 16) }));
-  verdict.append(text, make('span', { cls: ok ? 'ok-text' : 'bad-text', text: ok ? '✓ Correct' : '✗ Wrong' }));
+  if (actual == null) {
+    text.append('Predicted ', make('strong', { text: trunc(ds.classes[pred], 16) }));
+    verdict.append(text, make('span', { cls: 'hint', text: 'No true label: this point is not in the data' }));
+  } else {
+    const ok = pred === actual;
+    text.append('Predicted ', make('strong', { text: trunc(ds.classes[pred], 16) }), ' · actual ', make('strong', { text: trunc(ds.classes[actual], 16) }));
+    verdict.append(text, make('span', { cls: ok ? 'ok-text' : 'bad-text', text: ok ? '✓ Correct' : '✗ Wrong' }));
+  }
   box.appendChild(verdict);
 }
 
@@ -792,43 +1119,98 @@ function renderRecent() {
   clear(tb);
   if (!S.recent.length) { tb.appendChild(make('tr', {}, [make('td', { cls: 'hint', text: 'None yet', attrs: { colspan: '4' } })])); return; }
   for (const r of S.recent) {
-    const ok = r.pred === r.actual;
+    const ok = r.actual == null || r.pred === r.actual;
     const conf = make('td', { text: `${formatProb(r.conf, r.exact)}${ok ? '' : ' ✗'}` });
     if (!ok) conf.className = 'bad-text';
-    tb.appendChild(make('tr', {}, [make('td', { text: String(r.line) }), make('td', { text: trunc(S.ds.classes[r.pred], 10) }), make('td', { text: trunc(S.ds.classes[r.actual], 10) }), conf]));
+    tb.appendChild(make('tr', {}, [make('td', { text: String(r.line) }), make('td', { text: trunc(S.ds.classes[r.pred], 10) }), make('td', { text: r.actual == null ? '–' : trunc(S.ds.classes[r.actual], 10) }), conf]));
   }
 }
 
-// Forward pass, one layer at a time
-function startForwardPass(x, pred) {
-  const m = S.model;
+// ---------------------------------------------------------------- forward and backward pass, one layer at a time
+const passDir = $('pass-dir');
+bindSeg(passDir, () => { if (S.fw) setPass(segValue(passDir)); });
+
+function startPass(x, pred) {
+  const m = cur();
   const as = S.modelType === 'nn' ? m.forward(x).as : [x, m.outputs(x)];
-  const picked = S.modelType === 'logreg' && m.binary ? 0 : pred;
-  S.fw = { as, upTo: 0, picked };
+  const binaryLr = S.modelType === 'logreg' && m.binary;
+  S.fw = { x, as, pred, binaryLr, mode: 'forward', step: 0 };
+  // Backward pass needs a true label. Clicked points have none, so the user picks one.
+  const sel = $('bw-target');
+  clear(sel);
+  S.ds.classes.forEach((c, k) => sel.appendChild(make('option', { text: trunc(c, 20), attrs: { value: String(k) } })));
+  sel.value = String(S.pred.actual ?? pred);
+  segSet(passDir, 'forward');
+  $('forward-bar').hidden = false;
+  setPass('forward');
+}
+
+function setPass(mode) {
+  const fw = S.fw;
+  fw.mode = mode;
+  $('bw-target-wrap').hidden = mode !== 'backward';
+  const L = fw.as.length - 1;
   const steps = $('forward-steps');
   clear(steps);
-  const names = as.map((_, l) => (l === 0 ? 'Input' : l === as.length - 1 ? 'Output' : `Hidden ${l}`));
-  names.forEach((n, l) => steps.appendChild(make('li', {}, [make('span', { cls: 'num', text: String(l + 1) }), n])));
-  $('forward-bar').hidden = false;
-  playForward();
+  const names = mode === 'forward'
+    ? fw.as.map((_, l) => (l === 0 ? 'Input' : l === L ? 'Output' : `Hidden ${l}`))
+    : Array.from({ length: L }, (_, i) => (i === 0 ? 'Output error' : `Hidden ${L - i}`));
+  names.forEach((n, i) => steps.appendChild(make('li', {}, [make('span', { cls: 'num', text: String(i + 1) }), n])));
+  if (mode === 'backward') computeBackward();
+  else $('pass-note').textContent = '';
+  playPass();
 }
-function setForwardStep(l) {
+
+function computeBackward() {
+  const fw = S.fw;
+  const target = Number($('bw-target').value);
+  const { deltas } = cur().backprop(fw.x, target);
+  fw.deltas = deltas;
+  fw.target = fw.binaryLr ? 0 : target;
+  // Average gradient size per layer, from the output back to the input.
+  const aPrevOf = (l) => (fw.binaryLr || S.modelType === 'logreg') && l === 0 ? [...fw.as[0], 1] : fw.as[l];
+  const sizes = deltas.map((d, l) => {
+    const a = aPrevOf(l);
+    let s = 0;
+    for (const di of d) for (const aj of a) s += Math.abs(di * aj);
+    return s / (d.length * a.length);
+  });
+  const L = fw.as.length - 1;
+  const parts = sizes.map((g, l) => `${l + 1 === L ? 'into output' : `into hidden ${l + 1}`} ${g < 0.001 ? g.toExponential(1) : g.toFixed(3)}`).reverse();
+  $('pass-note').textContent = `Average gradient size per layer: ${parts.join(' · ')}. Edges show how much each weight would change for this one example${S.pred.actual == null ? ' if the true label were the one chosen above' : ''}.`;
+  if (sizes.every((g) => g === 0)) {
+    $('pass-note').textContent += ' Every weight gradient is zero here: the neurons feeding the output are all off (ReLU outputs 0 for this input), so this example cannot change any weight. Only the biases would move. This is the "dead ReLU" problem.';
+  }
+}
+$('bw-target').addEventListener('change', () => { if (S.fw && S.fw.mode === 'backward') { computeBackward(); render(); } });
+
+function passTrace() {
+  const fw = S.fw;
+  if (!fw) return null;
+  const L = fw.as.length - 1;
+  if (fw.mode === 'forward') return { as: fw.as, upTo: fw.step, picked: fw.binaryLr ? 0 : fw.pred };
+  return { mode: 'backward', as: fw.as, deltas: fw.deltas, from: L - fw.step, target: fw.target };
+}
+
+function passSteps() { return S.fw.mode === 'forward' ? S.fw.as.length : S.fw.as.length - 1; }
+
+function setPassStep(i) {
   if (!S.fw) return;
-  S.fw.upTo = Math.max(0, Math.min(S.fw.as.length - 1, l));
-  [...$('forward-steps').children].forEach((li, i) => li.classList.toggle('on', i === S.fw.upTo));
+  S.fw.step = Math.max(0, Math.min(passSteps() - 1, i));
+  [...$('forward-steps').children].forEach((li, k) => li.classList.toggle('on', k === S.fw.step));
   render();
 }
-function playForward() {
+function playPass() {
   clearInterval(S.fwTimer);
-  setForwardStep(0);
+  setPassStep(0);
   S.fwTimer = setInterval(() => {
-    if (!S.fw || S.fw.upTo >= S.fw.as.length - 1) { clearInterval(S.fwTimer); return; }
-    setForwardStep(S.fw.upTo + 1);
+    if (!S.fw || S.fw.step >= passSteps() - 1) { clearInterval(S.fwTimer); return; }
+    setPassStep(S.fw.step + 1);
   }, 550);
 }
-$('fw-prev').addEventListener('click', () => { clearInterval(S.fwTimer); setForwardStep(S.fw.upTo - 1); });
-$('fw-next').addEventListener('click', () => { clearInterval(S.fwTimer); setForwardStep(S.fw.upTo + 1); });
-$('fw-replay').addEventListener('click', playForward);
+$('fw-prev').addEventListener('click', () => { clearInterval(S.fwTimer); setPassStep(S.fw.step - 1); });
+$('fw-next').addEventListener('click', () => { clearInterval(S.fwTimer); setPassStep(S.fw.step + 1); });
+$('fw-replay').addEventListener('click', playPass);
 $('fw-close').addEventListener('click', () => { clearPrediction(); render(); });
 
 function clearPrediction() {
@@ -838,11 +1220,171 @@ function clearPrediction() {
   $('forward-bar').hidden = true;
   const box = $('predict-result');
   clear(box);
-  box.appendChild(make('p', { cls: 'hint', text: 'Picks a random row the model never trained on and shows what it predicts.' }));
+  box.appendChild(make('p', { cls: 'hint', text: 'Picks a random row the model never trained on and shows what it predicts. You can also click anywhere on the plot.' }));
   clear($('knn-tbody'));
   $('knn-caption').textContent = 'Nearest training rows';
-  $('knn-hint').textContent = 'No training: KNN just stores the training rows. Click Predict to see a test point\'s neighbours.';
+  $('knn-hint').textContent = 'No training: KNN just stores the training rows. Click Predict, or click on the plot, to see a point\'s neighbours.';
 }
+
+// ---------------------------------------------------------------- clicking and drawing on the plot
+const DRAW_CLASSES = ['A', 'B', 'C', 'D'];
+const drawSeg = plotBlock.querySelector('#draw-class');
+DRAW_CLASSES.forEach((c, i) => {
+  const b = make('button', { attrs: { type: 'button', role: 'radio', 'aria-checked': String(i === 0), 'data-value': String(i), 'aria-label': `Class ${c}` } }, [markerSvg(i), c]);
+  drawSeg.appendChild(b);
+});
+bindSeg(drawSeg, (v) => { S.draw.cls = Number(v); });
+
+function canvasPoint(e) {
+  const r = plot.canvas.getBoundingClientRect();
+  return plot.invert(e.clientX - r.left, e.clientY - r.top);
+}
+
+plot.canvas.addEventListener('pointerdown', (e) => {
+  const { u, v } = canvasPoint(e);
+  if (S.draw.active) {
+    plot.canvas.setPointerCapture(e.pointerId);
+    S.draw.dragging = true;
+    addDrawPoint(u, v);
+    return;
+  }
+  if (!S.ready || !S.model) return;
+  stopTraining();
+  predictPoint(u, v);
+});
+plot.canvas.addEventListener('pointermove', (e) => {
+  if (!S.draw.active || !S.draw.dragging) return;
+  const { u, v } = canvasPoint(e);
+  const last = S.draw.pts.at(-1);
+  if (!last || Math.hypot(u - last.x, v - last.y) > 0.07) addDrawPoint(u, v);
+});
+const endDrag = () => { S.draw.dragging = false; };
+plot.canvas.addEventListener('pointerup', endDrag);
+plot.canvas.addEventListener('pointercancel', endDrag);
+
+function addDrawPoint(u, v) {
+  if (Math.abs(u) > 1.05 || Math.abs(v) > 1.05 || S.draw.pts.length >= 1000) return;
+  S.draw.pts.push({ x: u, y: v, cls: S.draw.cls, test: true });
+  renderDraw();
+}
+
+function enterDraw() {
+  stopTraining();
+  clearPrediction();
+  S.draw = { active: true, pts: [], cls: Number(segValue(drawSeg) || 0), dragging: false };
+  plotBlock.querySelector('#draw-bar').hidden = false;
+  plotBlock.querySelector('#axes-picker').hidden = true;
+  plotBlock.querySelector('#plot-hint').hidden = true;
+  plot.setFixedDomain(-1.1, 1.1, -1.1, 1.1);
+  plot.clearShade();
+  plotBlock.scrollIntoView({ block: 'nearest' });
+  renderDraw();
+}
+function exitDraw() {
+  S.draw.active = false;
+  plotBlock.querySelector('#draw-bar').hidden = true;
+  plotBlock.querySelector('#plot-hint').hidden = false;
+  renderAxesPicker();
+  if (S.ready) { computePlotPoints(); render(); }
+}
+function renderDraw() {
+  const pts = S.draw.pts;
+  const classes = new Set(pts.map((p) => p.cls));
+  const btn = plotBlock.querySelector('#draw-use');
+  btn.disabled = pts.length < 10 || classes.size < 2;
+  btn.textContent = `Use these ${pts.length} points`;
+  plot.clearShade();
+  plot.draw(pts, { labels: { x: 'x1 →', y: 'x2 ↑' } });
+  plot.canvas.setAttribute('aria-label', `Drawing area with ${pts.length} points placed`);
+}
+$('btn-draw').addEventListener('click', enterDraw);
+plotBlock.querySelector('#draw-undo').addEventListener('click', () => { S.draw.pts.pop(); renderDraw(); });
+plotBlock.querySelector('#draw-clear').addEventListener('click', () => { S.draw.pts = []; renderDraw(); });
+plotBlock.querySelector('#draw-cancel').addEventListener('click', exitDraw);
+plotBlock.querySelector('#draw-use').addEventListener('click', () => {
+  // Drawn points go through the same CSV parsing and checks as pasted data.
+  const csv = ['x1,x2,label', ...S.draw.pts.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)},${DRAW_CLASSES[p.cls]}`)].join('\n');
+  $('csv-input').value = csv;
+  clearPresetMark();
+  $('btn-draw').setAttribute('aria-current', 'true');
+  S.generated = null;
+  S.draw.active = false;
+  plotBlock.querySelector('#draw-bar').hidden = true;
+  plotBlock.querySelector('#plot-hint').hidden = false;
+  loadText(csv);
+});
+
+// ---------------------------------------------------------------- replay
+/** The model being shown: the live one, or an earlier snapshot while replaying. */
+function cur() { return S.viewModel || S.model; }
+
+function recordSnapshot(state = null) {
+  if (!S.model || !S.model.trainable) return;
+  S.snaps.push({ epoch: S.epoch, state: state || S.model.getState(), train: S.history.train.at(-1), test: S.history.test.at(-1) });
+  // Keep memory bounded on long runs: drop every other snapshot, always keeping the first and last.
+  if (S.snaps.length > 400) S.snaps = S.snaps.filter((_, i, a) => i === 0 || i % 2 === 1 || i === a.length - 1);
+  updateReplayUi();
+}
+
+function updateReplayUi() {
+  const r = $('replay');
+  const n = S.snaps.length;
+  r.max = String(Math.max(0, n - 1));
+  r.disabled = n < 2;
+  if (!S.viewSnap) r.value = r.max;
+  $('replay-live').hidden = !S.viewSnap;
+  $('replay-label').textContent = S.viewSnap
+    ? `Showing epoch ${S.viewSnap.epoch} of ${S.epoch}`
+    : n < 2 ? 'Train to record the run' : `Drag to look back through ${S.epoch} epochs`;
+}
+
+function viewSnapshot(i) {
+  const snap = S.snaps[i];
+  if (!snap) return;
+  stopTraining();
+  clearPrediction();
+  if (i === S.snaps.length - 1) { exitReplay(); render(); return; }
+  const v = Object.assign(Object.create(Object.getPrototypeOf(S.model)), S.model);
+  v.setState(snap.state);
+  S.viewModel = v;
+  S.viewSnap = snap;
+  updateReplayUi();
+  render();
+}
+
+function exitReplay() {
+  S.viewModel = null;
+  S.viewSnap = null;
+  updateReplayUi();
+}
+$('replay').addEventListener('input', () => viewSnapshot(Number($('replay').value)));
+$('replay-live').addEventListener('click', () => { exitReplay(); clearPrediction(); render(); });
+
+// ---------------------------------------------------------------- saving images
+function exportTitle() {
+  const name = { nn: 'Neural net', logreg: 'Logistic regression', svm: cur() && cur().kernel === 'rbf' ? 'SVM (RBF)' : 'SVM (linear)', knn: `KNN (k = ${S.model ? S.model.cfg.k : ''})` }[S.modelType];
+  const preset = document.querySelector('.preset[data-preset][aria-current="true"]');
+  const data = S.generated ? `${S.generated.name} (generated)` : preset ? preset.dataset.preset : 'your data';
+  const epoch = S.model && S.model.trainable ? ` · epoch ${S.viewSnap ? S.viewSnap.epoch : S.epoch}` : '';
+  return `${name} · ${data}${epoch} · test accuracy ${$('m-test-acc').textContent}`;
+}
+async function save(kind) {
+  const msg = $('save-msg');
+  try {
+    if (kind === 'plot') downloadBlob(await canvasToPng(plot.canvas, { title: exportTitle(), legend: S.ds ? S.ds.classes : null }), 'model-trainer-plot.png');
+    else if (kind === 'loss') downloadBlob(await canvasToPng($('loss-chart'), { title: `Loss over time · ${exportTitle()}` }), 'model-trainer-loss.png');
+    else if (kind === 'net-svg') downloadBlob(svgToSvgBlob($('network')), 'model-trainer-network.svg');
+    else if (kind === 'net-png') downloadBlob(await svgToPng($('network')), 'model-trainer-network.png');
+    msg.textContent = 'Saved.';
+  } catch (err) {
+    msg.textContent = `Could not save: ${err.message}`;
+  }
+  setTimeout(() => { msg.textContent = ''; }, 3000);
+}
+$('save-plot').addEventListener('click', () => save('plot'));
+$('save-loss').addEventListener('click', () => save('loss'));
+$('save-network-svg').addEventListener('click', () => save('net-svg'));
+$('save-network-png').addEventListener('click', () => save('net-png'));
 
 // ---------------------------------------------------------------- start
 let resizeQueued = false;
@@ -876,6 +1418,11 @@ async function applyUrlSettings() {
   if (v.l2) setSelect('lr-l2', v.l2);
   if (v.mc) segSet($('lr-mc'), v.mc);
   if (v.thr !== undefined) { $('lr-thr').value = v.thr; $('lr-thr-out').textContent = Number($('lr-thr').value).toFixed(2); }
+  if (v.l2) setSelect('nn-l2', v.l2);
+  if (v.kernel) { segSet($('svm-kernel'), v.kernel); showKernelControls(); }
+  if (v.gamma !== undefined) { $('svm-gamma').value = Math.round(Math.log10(v.gamma) * 10) / 10; $('svm-gamma-out').textContent = (10 ** Number($('svm-gamma').value)).toFixed(1); }
+  if (v.early !== undefined) $('early-stop').checked = v.early;
+  if (v.patience !== undefined) $('patience').value = v.patience;
   if (v.c !== undefined) {
     $('svm-c').value = Math.round(Math.log10(v.c) * 4) / 4;
     const C = 10 ** Number($('svm-c').value);
@@ -893,7 +1440,12 @@ async function applyUrlSettings() {
   renderNeuronChips();
   applyModelVisibility();
 
-  await loadPreset(v.preset || 'xor');
+  if (v.preset && GENERATORS.includes(v.preset) && (v.points !== undefined || v.noise !== undefined)) {
+    loadGenerated(v.preset, v.points ?? 200, v.noise ?? 0.1);
+    $('gen-name').value = v.preset;
+    $('gen-points').value = v.points ?? 200; $('gen-points-out').textContent = $('gen-points').value;
+    $('gen-noise').value = v.noise ?? 0.1; $('gen-noise-out').textContent = Number($('gen-noise').value).toFixed(2);
+  } else await loadPreset(v.preset || 'xor');
 
   if (v.pca && S.pca) {
     const box = plotBlock.querySelector('#pca-toggle');
@@ -909,15 +1461,19 @@ async function applyUrlSettings() {
 
 /** Current settings as a query string, for writing "Try it" links. */
 function currentQuery() {
-  const preset = document.querySelector('.preset[aria-current="true"]');
+  const preset = document.querySelector('.preset[data-preset][aria-current="true"]');
   const t = S.modelType;
   const q = { model: t, split: Number($('split').value), shuffle: $('shuffle').checked, normalize: $('normalize').checked, seed: Number($('seed').value) };
   if (preset) q.preset = preset.dataset.preset;
+  if (S.generated) Object.assign(q, { preset: S.generated.name, points: S.generated.points, noise: S.generated.noise });
   if (S.pcaOn) q.pca = true;
   if (t !== 'knn') { q.epochs = maxEpochs(); q.speed = Number($('speed').value); }
-  if (t === 'nn') Object.assign(q, { layers: S.neurons.length, neurons: S.neurons.length ? S.neurons : undefined, act: segValue($('nn-act')), out: segValue($('nn-output')), loss: $('nn-loss').value, opt: $('nn-opt').value, lr: $('nn-lr').value, batch: $('nn-bs').value === '0' ? 'full' : $('nn-bs').value });
+  if ((t === 'nn' || t === 'logreg') && $('early-stop').checked) Object.assign(q, { early: true, patience: patience() });
+  if (t === 'nn') Object.assign(q, { l2: $('nn-l2').value, layers: S.neurons.length, neurons: S.neurons.length ? S.neurons : undefined, act: segValue($('nn-act')), out: segValue($('nn-output')), loss: $('nn-loss').value, opt: $('nn-opt').value, lr: $('nn-lr').value, batch: $('nn-bs').value === '0' ? 'full' : $('nn-bs').value });
   if (t === 'logreg') Object.assign(q, { lr: $('lr-lr').value, batch: $('lr-bs').value === '0' ? 'full' : $('lr-bs').value, l2: $('lr-l2').value, mc: segValue($('lr-mc')), thr: $('lr-thr').value });
-  if (t === 'svm') Object.assign(q, { c: Number((10 ** Number($('svm-c').value)).toPrecision(3)), lr: $('svm-lr').value });
+  if (t === 'svm') Object.assign(q, { c: Number((10 ** Number($('svm-c').value)).toPrecision(3)), kernel: segValue($('svm-kernel')) });
+  if (t === 'svm' && segValue($('svm-kernel')) === 'rbf') q.gamma = Number((10 ** Number($('svm-gamma').value)).toFixed(1));
+  else if (t === 'svm') q.lr = $('svm-lr').value;
   if (t === 'knn') Object.assign(q, { k: Number($('knn-k').value), metric: segValue($('knn-metric')), weight: segValue($('knn-weight')) });
   for (const key of Object.keys(q)) if (q[key] === undefined) delete q[key];
   return buildQuery(q);
@@ -934,9 +1490,11 @@ $('btn-copy-link').addEventListener('click', async () => {
   } catch {
     out.textContent = url.href;
   }
-  if (!document.querySelector('.preset[aria-current="true"]')) out.textContent += ' (Your own pasted data is not part of the link.)';
+  if (!document.querySelector('.preset[data-preset][aria-current="true"]') && !S.generated) out.textContent += ' (Your own pasted data is not part of the link.)';
 });
 
+trainer.useWorker = parseParams(window.location.search).values.worker !== false;
+trainer.client = trainer.useWorker ? new TrainClient() : null;
 renderNeuronChips();
 applyModelVisibility();
 setReady(false);

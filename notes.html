@@ -68,6 +68,18 @@
         </div>
       </div>
       <div class="progress-counts" id="progress-counts"></div>
+      <div class="code-box">
+        <div>
+          <h3>Progress code</h3>
+          <p class="hint">Hand this in with your study list, or paste it on another computer to bring your marks with you.</p>
+          <div class="row-wrap"><output id="progress-code" class="mono code-out"></output><button type="button" class="btn sm" id="btn-copy-code">Copy</button></div>
+        </div>
+        <div>
+          <label for="code-in" class="lbl">Load a code (replaces the marks in this browser)</label>
+          <div class="row-wrap"><input id="code-in" class="input mono code-in" autocomplete="off" spellcheck="false" maxlength="240" placeholder="ML1-…"><button type="button" class="btn sm" id="btn-load-code">Load</button></div>
+          <p class="hint" id="code-msg" aria-live="polite"></p>
+        </div>
+      </div>
       <div class="progress-groups" id="progress-groups"></div>
     </section>
   </div>
@@ -84,8 +96,17 @@
     <h3 class="sub" id="eq-h">Key equations</h3>
     <div id="topic-equations" class="equations"></div>
 
+    <h3 class="sub" id="widget-h" hidden>Try it here</h3>
+    <div id="topic-widget"></div>
+
     <h3 class="sub" id="try-h">Try it in the Model Trainer</h3>
     <div id="topic-try" class="try-list"></div>
+
+    <section id="quiz-box" aria-labelledby="quiz-h">
+      <h3 class="sub" id="quiz-h">Check yourself</h3>
+      <div id="topic-quiz" class="quiz"></div>
+      <div id="quiz-result" class="quiz-result" aria-live="polite" hidden></div>
+    </section>
 
     <div class="relations">
       <div><h3 class="sub">Builds on</h3><div class="chips" id="topic-requires"></div></div>
