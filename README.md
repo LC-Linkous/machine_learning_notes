@@ -96,6 +96,7 @@ js/
   csv.js                CSV parsing and sanitizing
   data.js               seeded RNG, train/test split, normalizing, PCA
   params.js             trainer settings in the address (whitelist)
+  format.js             probability, loss and accuracy formatting
   notes.js              topic map page
   trainer.js            page wiring
   models/
@@ -172,8 +173,10 @@ What they cover:
 - **`tests/unit/static.test.mjs`:** fails if any site JavaScript uses `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, string timers or `on…` attributes, and checks every page has a strict Content Security Policy and no inline scripts or handlers.
 - **`tests/unit/params.test.mjs`:** trainer settings in the address: valid ones are read, and script payloads, path tricks, `javascript:` links, out-of-range and malformed numbers, `__proto__` keys and oversized values are all dropped.
 - **`tests/unit/content.test.mjs`:** the notes files: ids, links between topics (no cycles), that every Try it setting is accepted, that every equation renders in KaTeX, and that KaTeX refuses link and HTML commands.
+- **`tests/unit/format.test.mjs`:** probabilities never show 100% or 0% unless exact (only KNN votes can be), small losses are not rounded to 0, and accuracy never rounds a miss up to 100%.
 - **`tests/unit/models.test.mjs`:** backprop against a numerical gradient, every model learning a separable dataset, probability outputs, PCA.
 - **`tests/browser/sanitize.test.mjs`:** pastes and uploads CSV files whose column names, labels and cells are script, `<img onerror>`, `<svg onload>`, `<iframe srcdoc>`, `javascript:` and template payloads, then goes through every view (table, all four models, training, Predict, PCA, axes, label change). After each step it checks that no payload ran, no dialog opened, the CSP blocked nothing, no external request was made, and no script, iframe, image or `on…` attribute appeared in the page. It also checks binary and oversized uploads are refused, and that the CSP itself blocks inline script.
+- **`tests/browser/predict.test.mjs`:** clicks Predict 20 times for six preset/model pairs and checks each card against the CSV file: the values shown are the ones on the named line, the actual label is that line's label, the highlighted bar is the predicted class, and the verdict says Correct exactly when they match. On XOR it also checks each label against the XOR rule.
 - **`tests/browser/notes.test.mjs`:** opens every topic and checks its equations render; checks the timeline, progress view and saved marks; checks that a hostile page hash or hostile saved marks are ignored; follows sample Try it links and checks the trainer picks up their settings; loads the trainer with hostile addresses and checks it falls back to defaults with nothing run; and checks **Copy link to these settings** round-trips.
 
 `.github/workflows/validate.yml` runs the data check and the tests on pushes to `main` and on pull requests. GitHub Pages does not need it.

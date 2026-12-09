@@ -12,6 +12,7 @@ import { Plot2D } from './viz/plot2d.js';
 import { drawLossChart } from './viz/charts.js';
 import { CLASS_COLORS, markerSvg } from './viz/palette.js';
 import { parseParams, buildQuery } from './params.js';
+import { formatProb, formatLoss, formatAccuracy } from './format.js';
 
 // ---------------------------------------------------------------- helpers
 const $ = (id) => document.getElementById(id);
@@ -26,7 +27,6 @@ function make(tag, opts = {}, children = []) {
 const clear = (e) => { while (e.firstChild) e.removeChild(e.firstChild); };
 const fmt = (v, d = 2) => (Number.isFinite(v) ? v.toFixed(d).replace('-', '−') : '–');
 const signed = (v, d = 2) => (v >= 0 ? `+${v.toFixed(d)}` : `−${Math.abs(v).toFixed(d)}`);
-const pct = (v) => (Number.isFinite(v) ? `${Math.round(v * 100)}%` : '–');
 const trunc = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 function segValue(seg) {
@@ -634,17 +634,17 @@ function render() {
       }
       S.knnMetrics = { train: loo, test: acc(S.testX, S.testY) };
     }
-    $('m-train-acc').textContent = pct(S.knnMetrics.train);
-    $('m-test-acc').textContent = pct(S.knnMetrics.test);
+    $('m-train-acc').textContent = formatAccuracy(S.knnMetrics.train);
+    $('m-test-acc').textContent = formatAccuracy(S.knnMetrics.test);
     $('m-train-loss').textContent = '–';
     $('m-test-loss').textContent = '–';
   } else {
-    $('m-train-acc').textContent = pct(acc(S.trainX, S.trainY));
-    $('m-test-acc').textContent = pct(acc(S.testX, S.testY));
-    $('m-train-loss').textContent = fmt(S.history.train.at(-1), 3);
-    $('m-test-loss').textContent = fmt(S.history.test.at(-1), 3);
+    $('m-train-acc').textContent = formatAccuracy(acc(S.trainX, S.trainY));
+    $('m-test-acc').textContent = formatAccuracy(acc(S.testX, S.testY));
+    $('m-train-loss').textContent = formatLoss(S.history.train.at(-1));
+    $('m-test-loss').textContent = formatLoss(S.history.test.at(-1));
     $('epoch-out').textContent = S.epoch;
-    $('loss-out').textContent = fmt(S.history.train.at(-1), 3);
+    $('loss-out').textContent = formatLoss(S.history.train.at(-1));
     drawLossChart($('loss-chart'), S.history.train, S.history.test, maxEpochs());
   }
 
@@ -701,7 +701,7 @@ function predictRow(row, addToRecent) {
   const actual = ds.y[row];
   S.pred = { row, pred, actual, proba, neighbors: t === 'knn' ? m.neighbors(x) : null };
   if (addToRecent) {
-    S.recent.unshift({ line: ds.lines[row], pred, actual, conf: proba[pred] });
+    S.recent.unshift({ line: ds.lines[row], pred, actual, conf: proba[pred], exact: t === 'knn' });
     S.recent.length = Math.min(S.recent.length, 8);
     renderRecent();
   }
@@ -718,6 +718,11 @@ function renderPredictBox(x) {
   const ds = S.ds, m = S.model, t = S.modelType;
   const vals = ds.featureNames.slice(0, 4).map((n, j) => `${trunc(n, 12)} = ${ds.raw[row][j]}`).join(' · ') + (ds.featureNames.length > 4 ? ' · …' : '');
   box.appendChild(make('div', { cls: 'row-between wrap-row' }, [make('strong', { text: `Test row, line ${ds.lines[row]}` }), make('span', { cls: 'calc', text: vals })]));
+  if ($('normalize').checked) {
+    // The model (and the network view) sees the normalized values, so show those too.
+    const norm = ds.featureNames.slice(0, 4).map((n, j) => `${trunc(n, 12)} = ${x[j].toFixed(2)}`).join(' · ') + (ds.featureNames.length > 4 ? ' · …' : '');
+    box.appendChild(make('div', { cls: 'calc', text: `normalized: ${norm}` }));
+  }
 
   if (t === 'logreg' && m.binary) {
     const z = m.scores(x)[0];
@@ -756,12 +761,12 @@ function renderPredictBox(x) {
     box.appendChild(votes);
     box.appendChild(make('p', { cls: 'hint', text: `k = ${m.cfg.k} · ${m.cfg.weighting === 'distance' ? 'closer neighbours count more' : 'every neighbour counts the same'} · numbers are class indexes` }));
   }
-  if (t === 'nn') box.appendChild(make('p', { cls: 'hint', text: `Step through the forward pass in the network view.${$('normalize').checked ? ' Node values there use the normalized inputs.' : ''}` }));
+  if (t === 'nn') box.appendChild(make('p', { cls: 'hint', text: 'Step through the forward pass in the network view.' }));
 
   proba.forEach((p, k) => {
     const fill = make('div', { cls: `fill${k === pred ? ' top' : ''}` });
     fill.style.width = `${(p * 100).toFixed(1)}%`;
-    box.appendChild(make('div', { cls: 'prob-row' }, [make('span', { cls: 'name', text: ds.classes[k], attrs: { title: ds.classes[k] } }), make('div', { cls: 'bar' }, [fill]), make('span', { cls: 'pct', text: pct(p) })]));
+    box.appendChild(make('div', { cls: 'prob-row' }, [make('span', { cls: 'name', text: ds.classes[k], attrs: { title: ds.classes[k] } }), make('div', { cls: 'bar' }, [fill]), make('span', { cls: 'pct', text: formatProb(p, t === 'knn') })]));
   });
   const ok = pred === actual;
   const verdict = make('div', { cls: 'verdict' });
@@ -788,7 +793,7 @@ function renderRecent() {
   if (!S.recent.length) { tb.appendChild(make('tr', {}, [make('td', { cls: 'hint', text: 'None yet', attrs: { colspan: '4' } })])); return; }
   for (const r of S.recent) {
     const ok = r.pred === r.actual;
-    const conf = make('td', { text: `${pct(r.conf)}${ok ? '' : ' ✗'}` });
+    const conf = make('td', { text: `${formatProb(r.conf, r.exact)}${ok ? '' : ' ✗'}` });
     if (!ok) conf.className = 'bad-text';
     tb.appendChild(make('tr', {}, [make('td', { text: String(r.line) }), make('td', { text: trunc(S.ds.classes[r.pred], 10) }), make('td', { text: trunc(S.ds.classes[r.actual], 10) }), conf]));
   }

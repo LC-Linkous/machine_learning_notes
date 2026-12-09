@@ -2,6 +2,7 @@
 // Edge colour = sign of the weight, dashed = negative, thickness = size relative to the largest weight.
 
 import { POS, NEG, INK, MUTED } from './palette.js';
+import { formatProb } from '../format.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -156,7 +157,7 @@ export class NetworkView {
         const t = l === last && this.opts.probOutputs ? a : Math.abs(a) / maxA;
         const mix = 0.06 + 0.5 * t;
         fill = `rgb(${Math.round(255 - 218 * mix)},${Math.round(255 - 156 * mix)},${Math.round(255 - 20 * mix)})`;
-        text = l === last && this.opts.probOutputs ? `${Math.round(a * 100)}%` : fmt(a);
+        text = l === last && this.opts.probOutputs ? formatProb(a) : fmt(a);
       }
       n.shape.setAttribute('fill', fill);
       if (this.r >= 12) n.text.textContent = text;
