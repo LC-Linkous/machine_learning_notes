@@ -1,0 +1,106 @@
+name: Bug report
+description: Something on the site is broken or gives a wrong result.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this.
+
+        **Security problems** (for example, data you uploaded making the page run code) should not go here. Please use [private vulnerability reporting](https://github.com/LC-Linkous/machine_learning_notes/security/advisories/new) instead.
+
+  - type: dropdown
+    id: page
+    attributes:
+      label: Page
+      options:
+        - Model Trainer (trainer.html)
+        - Landing page (index.html)
+        - Course notes
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect to see instead?
+      placeholder: After training the neural net on Spiral, test accuracy shows NaN%.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open trainer.html
+        2. Load the Spiral preset
+        3. Set Output to Linear and click Train
+        4. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model (Model Trainer only)
+      options:
+        - Neural net
+        - Logistic regression
+        - Linear SVM
+        - KNN
+        - Not model-specific
+        - Not sure
+
+  - type: dropdown
+    id: data
+    attributes:
+      label: Data (Model Trainer only)
+      options:
+        - Preset - Blobs
+        - Preset - XOR
+        - Preset - Circles
+        - Preset - Spiral
+        - Preset - Iris
+        - My own CSV
+        - Not data-specific
+
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings
+      description: Anything you changed from the defaults (split, normalize, layers, learning rate, k, C, seed, PCA view...).
+      placeholder: "Split 70/30, seed 7, 3 hidden layers of 8, Tanh, Adam, lr 0.1"
+
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample data
+      description: |
+        If it only happens with your own CSV, paste the smallest piece that shows the problem.
+        **Do not paste private or student data.**
+      render: csv
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Firefox 133 on Windows 11
+    validations:
+      required: true
+
+  - type: textarea
+    id: console
+    attributes:
+      label: Console errors
+      description: Optional. Open the browser's developer tools (F12), go to the Console tab and paste any red errors.
+      render: text
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Optional. Drag images here.

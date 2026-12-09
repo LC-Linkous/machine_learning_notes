@@ -1,0 +1,9 @@
+.home { padding-top: 40px; padding-bottom: 40px; max-width: 900px; }
+.home h1 { margin: 0 0 6px; font-size: 28px; }
+.lead { margin: 0 0 24px; color: var(--muted); font-size: 15px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.tile { display: flex; flex-direction: column; gap: 6px; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); text-decoration: none; }
+a.tile:hover { border-color: var(--ink); color: var(--ink); }
+.tile strong { font-size: 16px; }
+.tile span { color: var(--muted); font-size: 13px; }
+.tile.muted { background: transparent; border-style: dashed; }

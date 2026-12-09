@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Trainer · Machine Learning Notes</title>
+<meta name="description" content="Watch a neural network, logistic regression, linear SVM or KNN learn from your own data, right in the browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/trainer.css">
+<script type="module" src="js/trainer.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="index.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="5" cy="9" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="14" cy="6" r="3"/><circle cx="14" cy="14" r="3"/><circle cx="14" cy="22" r="3"/><circle cx="23" cy="14" r="3"/><path d="M8 9l3-2M8 9l3 4M8 19l3-4M8 19l3 2M17 6l3 7M17 14h3M17 22l3-7"/></svg>
+      <span>Machine Learning Notes</span>
+    </a>
+    <div class="title-block">
+      <h1>Model Trainer</h1>
+      <p class="subtitle">Watch a model learn your data</p>
+    </div>
+    <nav class="header-nav"><a href="#how">How it works</a><a href="https://github.com/LC-Linkous/machine_learning_notes">GitHub</a></nav>
+  </div>
+</header>
+
+<noscript><p class="wrap noscript">The Model Trainer needs JavaScript turned on.</p></noscript>
+
+<main class="wrap layout">
+
+  <!-- ================= DATA ================= -->
+  <aside class="col col-side" aria-labelledby="data-h">
+    <section class="card stack">
+      <h2 id="data-h" class="card-h">1 · Data</h2>
+      <div class="seg" role="tablist" aria-label="Data source">
+        <button type="button" role="tab" id="tab-paste" aria-selected="true" aria-controls="panel-paste">Paste CSV</button>
+        <button type="button" role="tab" id="tab-table" aria-selected="false" aria-controls="panel-table">Table</button>
+        <button type="button" role="tab" id="tab-presets" aria-selected="false" aria-controls="panel-presets">Presets</button>
+      </div>
+
+      <div id="panel-paste" role="tabpanel" aria-labelledby="tab-paste" class="stack-sm">
+        <label for="csv-input" class="lbl">Paste rows (header row first)</label>
+        <textarea id="csv-input" rows="8" spellcheck="false" autocomplete="off" placeholder="x1,x2,label&#10;0.42,-1.10,1&#10;-0.87,0.31,0"></textarea>
+        <div class="row-wrap">
+          <button type="button" class="btn" id="btn-use-text">Use this data</button>
+          <label class="btn" for="file-input">Upload .csv</label>
+          <input type="file" id="file-input" accept=".csv,.tsv,.txt,text/csv,text/plain" class="visually-hidden">
+        </div>
+      </div>
+
+      <div id="panel-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+        <p class="hint" id="table-caption"></p>
+        <div class="table-wrap"><table class="data-table" id="data-table"></table></div>
+      </div>
+
+      <div id="panel-presets" role="tabpanel" aria-labelledby="tab-presets" hidden>
+        <div class="preset-list" id="preset-list">
+          <button type="button" class="preset" data-preset="blobs"><strong>Blobs</strong><span>2 features · 2 classes · a straight line separates them</span></button>
+          <button type="button" class="preset" data-preset="xor"><strong>XOR</strong><span>2 features · 2 classes · needs a hidden layer</span></button>
+          <button type="button" class="preset" data-preset="circles"><strong>Circles</strong><span>2 features · 2 classes · one ring inside another</span></button>
+          <button type="button" class="preset" data-preset="spiral"><strong>Spiral</strong><span>2 features · 2 classes · hard; try more neurons</span></button>
+          <button type="button" class="preset" data-preset="iris"><strong>Iris</strong><span>4 features · 3 classes · real flower measurements</span></button>
+        </div>
+      </div>
+
+      <div id="parse-status" class="status" role="status" aria-live="polite" hidden></div>
+
+      <fieldset class="stack-sm" id="columns-box" hidden>
+        <legend class="lbl">Feature columns</legend>
+        <div class="check-list" id="feature-list"></div>
+        <label for="target-col" class="lbl">Label column</label>
+        <select id="target-col" class="input"></select>
+      </fieldset>
+
+      <div class="divider stack-sm">
+        <div class="row-between">
+          <label for="split" class="strong">Train / test split</label>
+          <output id="split-out" for="split" class="mono">80 / 20</output>
+        </div>
+        <input id="split" type="range" min="50" max="95" step="5" value="80">
+        <div class="row-wrap gap-lg">
+          <label class="check"><input type="checkbox" id="shuffle" checked> Shuffle</label>
+          <label class="check"><input type="checkbox" id="normalize" checked> Normalize inputs</label>
+        </div>
+      </div>
+
+      <div class="stat-grid three">
+        <div class="stat"><div class="stat-v" id="stat-rows">–</div><div class="stat-l">rows</div></div>
+        <div class="stat"><div class="stat-v" id="stat-train">–</div><div class="stat-l">train</div></div>
+        <div class="stat"><div class="stat-v" id="stat-test">–</div><div class="stat-l">test</div></div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- ================= MODEL ================= -->
+  <div class="col col-center">
+    <section class="card model-bar" aria-labelledby="model-h">
+      <h2 id="model-h" class="card-h">Model</h2>
+      <div class="seg grow" role="radiogroup" aria-labelledby="model-h" id="model-seg">
+        <button type="button" role="radio" aria-checked="true" data-value="nn">Neural net</button>
+        <button type="button" role="radio" aria-checked="false" data-value="logreg">Logistic regression</button>
+        <button type="button" role="radio" aria-checked="false" data-value="svm">Linear SVM</button>
+        <button type="button" role="radio" aria-checked="false" data-value="knn">KNN</button>
+      </div>
+      <p class="hint full">Every model uses the same data and the same train/test split, so test accuracy is directly comparable.</p>
+    </section>
+
+    <section class="card stack" aria-labelledby="model-title">
+      <div class="row-between wrap-row">
+        <h2 class="card-h" id="model-title">2 · Neural net</h2>
+        <div class="legend" data-for="nn logreg">
+          <span><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" class="edge-pos" stroke-width="3"/></svg>positive weight</span>
+          <span><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" class="edge-neg" stroke-width="3" stroke-dasharray="5 3"/></svg>negative weight</span>
+          <span>thickness = size of weight</span>
+        </div>
+        <div class="legend" data-for="svm" hidden>
+          <span><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" class="ink-line" stroke-width="2"/></svg>boundary</span>
+          <span><svg width="22" height="6" aria-hidden="true"><line x1="0" y1="3" x2="22" y2="3" class="ink-line" stroke-width="1.5" stroke-dasharray="5 4"/></svg>margin</span>
+          <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" class="ink-ring"/></svg>support vector</span>
+        </div>
+        <div class="legend" data-for="knn" hidden>
+          <span><svg width="14" height="14" aria-hidden="true"><path d="M7 0.5l1.9 4.2 4.6.4-3.5 3 1.1 4.5L7 10.2 2.9 12.6 4 8.1.5 5.1l4.6-.4z" class="ink-fill"/></svg>test point</span>
+          <span><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5.5" class="ink-ring"/></svg>neighbour</span>
+        </div>
+      </div>
+
+      <div id="forward-bar" class="forward-bar" hidden>
+        <ol id="forward-steps" class="forward-steps"></ol>
+        <div class="row-wrap">
+          <button type="button" class="btn sm" id="fw-prev">◀ Prev layer</button>
+          <button type="button" class="btn sm" id="fw-next">Next layer ▶</button>
+          <button type="button" class="btn sm" id="fw-replay">Replay</button>
+          <button type="button" class="btn sm" id="fw-close">Back to training view</button>
+        </div>
+      </div>
+
+      <div class="model-body" id="model-body">
+        <div class="net-box" id="net-box" data-for="nn logreg">
+          <svg id="network" role="img" aria-label="Network diagram"></svg>
+        </div>
+        <div class="center-plot" id="center-plot-slot" data-for="logreg svm knn" hidden></div>
+        <div class="side-panel" id="side-svm" data-for="svm" hidden>
+          <div class="stat left"><div class="stat-l">Weights</div><div class="mono small" id="svm-weights">–</div></div>
+          <div class="stat left"><div class="stat-l">Margin width</div><div class="mono" id="svm-margin">–</div></div>
+          <div class="stat left"><div class="stat-l">Support vectors</div><div class="mono" id="svm-sv">–</div></div>
+          <p class="hint">The line and margin move each epoch. Points inside the margin push on it; points well outside stop mattering.</p>
+        </div>
+        <div class="side-panel" id="side-knn" data-for="knn" hidden>
+          <table class="mini-table" id="knn-table">
+            <caption id="knn-caption">Nearest training rows</caption>
+            <thead><tr><th scope="col">#</th><th scope="col">Dist.</th><th scope="col">Class</th></tr></thead>
+            <tbody id="knn-tbody"></tbody>
+          </table>
+          <p class="hint" id="knn-hint">No training: KNN just stores the training rows. Click Predict to see a test point's neighbours.</p>
+        </div>
+      </div>
+
+      <div class="formula mono" id="formula" data-for="logreg" hidden></div>
+
+      <div class="controls divider">
+        <div class="row-wrap" data-for="nn logreg svm">
+          <button type="button" class="btn primary" id="btn-train" aria-pressed="false">
+            <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true" id="train-icon"><path d="M0 0l12 7-12 7z" fill="currentColor"/></svg>
+            <span id="train-label">Train</span>
+          </button>
+          <button type="button" class="btn" id="btn-step">Step 1 epoch</button>
+          <button type="button" class="btn" id="btn-reset">Reset weights</button>
+        </div>
+        <p class="hint" data-for="knn" hidden>Nothing to train: changes to the settings apply instantly. Use Predict →</p>
+        <div class="row-wrap gap-lg small" data-for="nn logreg svm">
+          <span>Epoch <strong class="mono" id="epoch-out">0</strong> / <span id="epoch-max">200</span></span>
+          <span><span id="loss-name">Loss</span> <strong class="mono" id="loss-out">–</strong></span>
+          <label class="check">Speed <input type="range" id="speed" min="1" max="100" value="45" aria-describedby="speed-hint"></label>
+          <span id="speed-hint" class="visually-hidden">Epochs run per second while training</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section class="card stack" aria-labelledby="settings-h">
+      <div class="row-between wrap-row">
+        <h2 class="card-h" id="settings-h">3 · Settings</h2>
+        <span class="hint" id="settings-note">Changing the shape rebuilds the network and resets the weights</span>
+      </div>
+
+      <div class="stack" data-for="nn">
+        <div class="grid g3">
+          <div><label class="lbl" for="nn-in">Inputs (from feature columns)</label><input id="nn-in" class="input" readonly></div>
+          <div><label class="lbl" for="nn-layers">Hidden layers</label>
+            <div class="stepper"><button type="button" class="btn sq" data-step="nn-layers" data-delta="-1" aria-label="Fewer hidden layers">−</button><input id="nn-layers" class="input center" type="number" min="0" max="4" value="2"><button type="button" class="btn sq" data-step="nn-layers" data-delta="1" aria-label="More hidden layers">+</button></div></div>
+          <div><label class="lbl" for="nn-out">Outputs (from label classes)</label><input id="nn-out" class="input" readonly></div>
+        </div>
+        <div><div class="lbl" id="neurons-lbl">Neurons per hidden layer</div><div class="row-wrap" id="neuron-chips" aria-labelledby="neurons-lbl"></div></div>
+        <div class="grid g2">
+          <div><div class="lbl" id="act-lbl">Hidden activation</div>
+            <div class="seg" role="radiogroup" aria-labelledby="act-lbl" id="nn-act">
+              <button type="button" role="radio" aria-checked="true" data-value="relu">ReLU</button>
+              <button type="button" role="radio" aria-checked="false" data-value="tanh">Tanh</button>
+              <button type="button" role="radio" aria-checked="false" data-value="sigmoid">Sigmoid</button>
+              <button type="button" role="radio" aria-checked="false" data-value="leaky">Leaky ReLU</button>
+            </div></div>
+          <div><div class="lbl" id="outact-lbl">Output</div>
+            <div class="seg" role="radiogroup" aria-labelledby="outact-lbl" id="nn-output">
+              <button type="button" role="radio" aria-checked="true" data-value="softmax">Softmax</button>
+              <button type="button" role="radio" aria-checked="false" data-value="sigmoid">Sigmoid</button>
+              <button type="button" role="radio" aria-checked="false" data-value="linear">Linear</button>
+            </div></div>
+        </div>
+        <div class="grid g4">
+          <div><label class="lbl" for="nn-lr">Learning rate</label><select id="nn-lr" class="input"><option>0.001</option><option>0.003</option><option>0.01</option><option selected>0.03</option><option>0.1</option><option>0.3</option></select></div>
+          <div><label class="lbl" for="nn-opt">Optimizer</label><select id="nn-opt" class="input"><option value="adam" selected>Adam</option><option value="sgd">SGD</option></select></div>
+          <div><label class="lbl" for="nn-bs">Batch size</label><select id="nn-bs" class="input"><option>1</option><option>8</option><option selected>16</option><option>32</option><option value="0">Full</option></select></div>
+          <div><label class="lbl" for="nn-loss">Loss</label><select id="nn-loss" class="input"><option value="ce" selected>Cross-entropy</option><option value="mse">MSE</option></select></div>
+        </div>
+      </div>
+
+      <div class="stack" data-for="logreg" hidden>
+        <div class="grid g4">
+          <div><label class="lbl" for="lr-lr">Learning rate</label><select id="lr-lr" class="input"><option>0.01</option><option>0.03</option><option selected>0.1</option><option>0.3</option><option>1</option></select></div>
+          <div><label class="lbl" for="lr-bs">Batch size</label><select id="lr-bs" class="input"><option>1</option><option>8</option><option selected>16</option><option>32</option><option value="0">Full</option></select></div>
+          <div><label class="lbl" for="lr-l2">L2 penalty</label><select id="lr-l2" class="input"><option value="0" selected>0 (off)</option><option>0.001</option><option>0.01</option><option>0.1</option></select></div>
+          <div><label class="lbl" for="lr-thr">Threshold (2 classes)</label>
+            <div class="row-wrap nowrap"><input id="lr-thr" type="range" min="0.05" max="0.95" step="0.05" value="0.5"><output id="lr-thr-out" class="mono small" for="lr-thr">0.50</output></div></div>
+        </div>
+        <div><div class="lbl" id="mc-lbl">3+ classes</div>
+          <div class="seg narrow" role="radiogroup" aria-labelledby="mc-lbl" id="lr-mc">
+            <button type="button" role="radio" aria-checked="true" data-value="softmax">Softmax (multinomial)</button>
+            <button type="button" role="radio" aria-checked="false" data-value="ovr">One-vs-rest</button>
+          </div></div>
+      </div>
+
+      <div class="stack" data-for="svm" hidden>
+        <div class="grid g2">
+          <div><div class="lbl" id="kern-lbl">Kernel</div>
+            <div class="seg" role="radiogroup" aria-labelledby="kern-lbl">
+              <button type="button" role="radio" aria-checked="true" data-value="linear">Linear</button>
+              <button type="button" role="radio" aria-checked="false" disabled title="Not built yet">RBF · later</button>
+            </div></div>
+          <div><label class="lbl" for="svm-c">C (how much margin violations cost)</label>
+            <div class="row-wrap nowrap"><input id="svm-c" type="range" min="-2" max="2" step="0.25" value="0"><output id="svm-c-out" class="mono small" for="svm-c">1.0</output></div></div>
+        </div>
+        <div class="grid g2">
+          <div><label class="lbl" for="svm-lr">Learning rate</label><select id="svm-lr" class="input"><option>0.001</option><option>0.003</option><option selected>0.01</option><option>0.03</option><option>0.1</option></select></div>
+          <div><div class="lbl">3+ classes</div><p class="small plain">One-vs-rest: one SVM per class, highest score wins.</p></div>
+        </div>
+      </div>
+
+      <div class="stack" data-for="knn" hidden>
+        <div class="grid g3">
+          <div><label class="lbl" for="knn-k">k (neighbours)</label>
+            <div class="stepper"><button type="button" class="btn sq" data-step="knn-k" data-delta="-1" aria-label="Fewer neighbours">−</button><input id="knn-k" class="input center" type="number" min="1" max="25" value="5"><button type="button" class="btn sq" data-step="knn-k" data-delta="1" aria-label="More neighbours">+</button></div></div>
+          <div><div class="lbl" id="dist-lbl">Distance</div>
+            <div class="seg" role="radiogroup" aria-labelledby="dist-lbl" id="knn-metric">
+              <button type="button" role="radio" aria-checked="true" data-value="euclidean">Euclidean</button>
+              <button type="button" role="radio" aria-checked="false" data-value="manhattan">Manhattan</button>
+            </div></div>
+          <div><div class="lbl" id="wt-lbl">Vote weighting</div>
+            <div class="seg" role="radiogroup" aria-labelledby="wt-lbl" id="knn-weight">
+              <button type="button" role="radio" aria-checked="true" data-value="uniform">Equal</button>
+              <button type="button" role="radio" aria-checked="false" data-value="distance">By distance</button>
+            </div></div>
+        </div>
+        <label class="check"><input type="checkbox" id="knn-shade" checked> Shade the plot by predicted class (slower on big data)</label>
+      </div>
+
+      <div class="row-wrap gap-lg divider small">
+        <label class="check" data-for="nn logreg svm">Epochs <input type="number" id="epochs" class="input w80" min="1" max="5000" value="200"></label>
+        <label class="check">Seed <input type="number" id="seed" class="input w80" min="0" max="999999" value="42"></label>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= OUTPUTS ================= -->
+  <aside class="col col-side" aria-labelledby="out-h">
+    <section class="card stack">
+      <h2 id="out-h" class="card-h">4 · Outputs</h2>
+      <div class="stat-grid two">
+        <div class="stat left"><div class="stat-l" id="m-train-acc-l">Train accuracy</div><div class="stat-v big" id="m-train-acc">–</div></div>
+        <div class="stat left"><div class="stat-l">Test accuracy</div><div class="stat-v big" id="m-test-acc">–</div></div>
+        <div class="stat left"><div class="stat-l">Train loss</div><div class="stat-v big" id="m-train-loss">–</div></div>
+        <div class="stat left"><div class="stat-l">Test loss</div><div class="stat-v big" id="m-test-loss">–</div></div>
+      </div>
+      <div id="loss-block">
+        <div class="lbl row-between"><span>Loss over time</span><span>— train · - - test</span></div>
+        <canvas id="loss-chart" class="loss-chart" role="img" aria-label="Loss over epochs for train and test rows"></canvas>
+      </div>
+      <div id="right-plot-slot"></div>
+    </section>
+
+    <section class="card stack" aria-labelledby="pred-h">
+      <div class="row-between"><h2 class="card-h" id="pred-h">Predict</h2><span class="hint" id="pred-pool">from test set</span></div>
+      <button type="button" class="btn primary full" id="btn-predict">Predict random test point</button>
+      <div id="predict-result" class="predict-box" aria-live="polite">
+        <p class="hint">Picks a random row the model never trained on and shows what it predicts.</p>
+      </div>
+    </section>
+
+    <section class="card stack" aria-labelledby="recent-h">
+      <h2 class="card-h" id="recent-h">Recent predictions</h2>
+      <table class="mini-table">
+        <thead><tr><th scope="col">Line</th><th scope="col">Pred</th><th scope="col">True</th><th scope="col">Conf.</th></tr></thead>
+        <tbody id="recent-tbody"><tr><td colspan="4" class="hint">None yet</td></tr></tbody>
+      </table>
+    </section>
+  </aside>
+</main>
+
+<!-- The plot block moves between the center card and the Outputs card depending on the model. -->
+<template id="plot-template">
+  <div class="plot-block stack-sm" id="plot-block">
+    <div class="axes-picker" id="axes-picker">
+      <span class="small strong">Plot axes · pick 2</span>
+      <span class="row-wrap" id="axes-boxes"></span>
+      <span class="sep" aria-hidden="true"></span>
+      <label class="check small"><input type="checkbox" id="pca-toggle"> PCA view <span class="hint" id="pca-var"></span></label>
+      <span class="hint full" id="axes-caption"></span>
+    </div>
+    <canvas id="plot" class="plot" role="img" aria-label="Data and decision regions"></canvas>
+    <div class="legend" id="plot-legend"></div>
+  </div>
+</template>
+
+<section class="wrap how" id="how" aria-labelledby="how-h">
+  <h2 id="how-h">How it works</h2>
+  <div class="how-grid">
+    <div><h3>Your data stays here</h3><p>Everything runs in your browser. Pasted or uploaded data is never sent anywhere. Cells are read as plain text: feature values must be ordinary numbers, rows that are not are skipped and listed, and limits (1 MB, 5,000 rows, 20 columns, 10 classes) keep the page responsive.</p></div>
+    <div><h3>Train / test split</h3><p>Models learn only from the training rows. The test rows are held back so the test accuracy shows how well the model handles data it has not seen. Normalizing and PCA are worked out from the training rows only.</p></div>
+    <div><h3>The models</h3><p>All four are written by hand in plain JavaScript (see <code>js/models/</code>). The neural net and logistic regression learn by gradient descent on cross-entropy; the linear SVM by gradient steps on hinge loss; KNN does not train at all and votes among the closest training rows.</p></div>
+    <div><h3>Plotting more than 2 features</h3><p>The plot can only show two axes. Pick two features, and the shading holds the rest at their training average, or tick PCA view to plot the two directions with the most spread. Either way it is a flat slice of a model that uses every feature.</p></div>
+  </div>
+</section>
+
+<footer class="wrap footer small">Part of <a href="index.html">Machine Learning Notes</a> · GPL-2.0</footer>
+</body>
+</html>

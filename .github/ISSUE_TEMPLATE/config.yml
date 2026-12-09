@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/LC-Linkous/machine_learning_notes/security/advisories/new
+    about: For example, uploaded data making the page run code. Reported privately, not in a public issue.

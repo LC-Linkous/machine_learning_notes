@@ -1,0 +1,39 @@
+name: Course notes correction
+description: A mistake, typo or unclear explanation in the notes or on-page text.
+title: "[Notes]: "
+labels: ["documentation"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Link to the page or file, and the section.
+      placeholder: trainer.html, "How it works" > Train / test split
+    validations:
+      required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type of problem
+      options:
+        - Wrong (incorrect statement, formula or number)
+        - Unclear or confusing
+        - Typo or formatting
+        - Broken link
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's wrong
+      description: Quote the text if you can.
+    validations:
+      required: true
+
+  - type: textarea
+    id: fix
+    attributes:
+      label: Suggested fix
+      description: Optional. Include a reference (textbook, paper, documentation) if it's a correction.

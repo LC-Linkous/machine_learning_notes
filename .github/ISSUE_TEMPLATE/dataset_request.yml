@@ -1,0 +1,69 @@
+name: Preset dataset request
+description: Suggest a dataset to add to the Model Trainer's presets.
+title: "[Dataset]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Presets live in `data/` and must pass `python scripts/validate.py`. Please check the dataset fits the limits below before suggesting it.
+
+  - type: input
+    id: name
+    attributes:
+      label: Dataset name
+      placeholder: Wine (UCI)
+    validations:
+      required: true
+
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link to where it comes from, or "generated" for a synthetic dataset.
+      placeholder: https://archive.ics.uci.edu/dataset/109/wine
+    validations:
+      required: true
+
+  - type: input
+    id: license
+    attributes:
+      label: License
+      description: The dataset must be allowed to be redistributed in a GPL-2.0 repository.
+      placeholder: CC BY 4.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: shape
+    attributes:
+      label: Features and classes
+      placeholder: |
+        13 numeric features, 3 classes, 178 rows.
+        Label column: cultivar
+    validations:
+      required: true
+
+  - type: textarea
+    id: teaching
+    attributes:
+      label: What does it show?
+      description: What would students learn from it that the existing presets (Blobs, XOR, Circles, Spiral, Iris) don't show?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: limits
+    attributes:
+      label: Limits
+      options:
+        - label: 20 columns or fewer (features + label)
+          required: true
+        - label: 5,000 rows or fewer, under 1 MB
+          required: true
+        - label: All features are plain numbers
+          required: true
+        - label: 2 to 10 classes
+          required: true
+        - label: No personal or sensitive data
+          required: true

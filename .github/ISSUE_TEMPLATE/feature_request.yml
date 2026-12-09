@@ -1,0 +1,51 @@
+name: Feature request
+description: Suggest a new model, setting, visualization or tool.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - New model
+        - Model settings
+        - Visualization
+        - Data loading
+        - Predict
+        - Course notes
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would this help with?
+      description: The problem or teaching moment this is for.
+      placeholder: Students can't see why an RBF kernel handles the Circles preset when a linear SVM can't.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should it do?
+      placeholder: Enable the "RBF · later" kernel option with a gamma slider, and show the curved boundary.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Optional.
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Fits the project
+      description: The site runs entirely in the browser with no build step, and models are written by hand.
+      options:
+        - label: This works without a server or a build step.
+        - label: This doesn't need a large library such as TensorFlow.js.
