@@ -14,6 +14,7 @@ MAX_BYTES = 1_000_000
 MAX_ROWS = 5000
 MAX_COLS = 20
 MAX_HEADER_LEN = 40
+MAX_CELL_LEN = 100
 MAX_CLASSES = 10
 NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 
@@ -43,6 +44,8 @@ def check(path: Path) -> list[str]:
             cell = cell.strip()
             if not NUMBER_RE.match(cell) or not math.isfinite(float(cell)):
                 problems.append(f"line {i}: {name} = {cell!r} is not a plain number")
+        if any(len(cell) > MAX_CELL_LEN for cell in row):
+            problems.append(f"line {i}: a cell is longer than {MAX_CELL_LEN} characters")
         label = row[-1].strip()
         if not label:
             problems.append(f"line {i}: empty label")

@@ -23,7 +23,7 @@ body:
     attributes:
       label: What would this help with?
       description: The problem or teaching moment this is for.
-      placeholder: Students can't see why an RBF kernel handles the Circles preset when a linear SVM can't.
+      placeholder: Students can't see how a decision tree splits the same data the other four models use.
     validations:
       required: true
 
@@ -31,7 +31,7 @@ body:
     id: proposal
     attributes:
       label: What should it do?
-      placeholder: Enable the "RBF · later" kernel option with a gamma slider, and show the curved boundary.
+      placeholder: Add a decision tree model with a depth setting, and draw its rectangular decision regions.
     validations:
       required: true
 

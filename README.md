@@ -28,9 +28,9 @@ Notes and interactive tools for the machine learning material I teach. The site 
 
 Clicking a topic opens a card with a summary, key points, equations (KaTeX), **Try it** links, two **Check yourself** questions and the topics it builds on and leads to. Answering both questions suggests a mark (two right: solid, one: okay, none: shaky); the student decides whether to apply it. Some topics also have a small interactive plot: the activation functions and their slopes, and gradient descent on a narrow valley with a learning-rate slider.
 
-Some Try it links ask for a prediction first ("Will a network with no hidden layer learn XOR?"). The link appears only after the student picks an answer, with the explanation folded underneath.
+Each Try it link opens `trainer.html` with settings already chosen, for example `trainer.html?preset=xor&model=nn&layers=0` to show a network with no hidden layer failing on XOR. Some ask for a prediction first ("Will a network with no hidden layer learn XOR?"). The link appears only after the student picks an answer, with the explanation folded underneath.
 
-The **My progress** view also shows a **progress code** such as `ML1-a548-30102`: one digit per topic plus a check of the topic list. Students can hand it in with the printed study list, or paste it into another browser to bring their marks across. A code made for a different topic list is refused. Each Try it link opens `trainer.html` with settings already chosen, for example `trainer.html?preset=xor&model=nn&layers=0` to show a network with no hidden layer failing on XOR.
+The **My progress** view also shows a **progress code** such as `ML1-3b71-30102000000000`: one digit per topic plus a check of the topic list. Students can hand it in with the printed study list, or paste it into another browser to bring their marks across. A code made for a different topic list is refused.
 
 The starter content is deliberately generic; it lives in `notes/topics.json` and `notes/timeline.json`. Class PDFs will go in `notes/`.
 
