@@ -5,6 +5,7 @@
 import { buildQuery } from './params.js';
 import { WIDGETS } from './widgets.js';
 import { encodeProgress, decodeProgress } from './progress-code.js';
+import { registerPage } from './site.js';
 
 const $ = (id) => document.getElementById(id);
 function make(tag, opts = {}, children = []) {
@@ -80,7 +81,7 @@ function drawArrows() {
   const marker = document.createElementNS(NS, 'marker');
   for (const [k, v] of Object.entries({ id: 'arrow', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' })) marker.setAttribute(k, v);
   const tip = document.createElementNS(NS, 'path');
-  tip.setAttribute('d', 'M0 0L10 5L0 10z'); tip.setAttribute('fill', '#9a9a95');
+  tip.setAttribute('d', 'M0 0L10 5L0 10z'); tip.setAttribute('class', 'arrow-tip');
   marker.appendChild(tip); defs.appendChild(marker); svg.appendChild(defs);
   for (const t of state.topics) {
     const to = nodes.get(t.id);
@@ -415,5 +416,27 @@ async function start() {
   new ResizeObserver(() => requestAnimationFrame(drawArrows)).observe($('notes-layout'));
   if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(drawArrows));
 }
+// ---------------------------------------------------------------- top bar (js/site.js)
+registerPage({
+  // The open topic, or else the view, travels in the hash (#backprop, #timeline). Marks never do.
+  shareUrl: () => {
+    const url = new URL(window.location.href);
+    url.hash = state.current ? state.current : state.view !== 'map' ? state.view : '';
+    return url.href;
+  },
+  // Close the topic and go back to the map. Marks are the student's own record and stay put;
+  // "Clear marks" in My progress is the way to remove them.
+  reset: () => {
+    if (state.current) closeTopic();
+    showView('map');
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    window.scrollTo(0, 0);
+  },
+  onTheme: () => {
+    if (state.widget && state.widget.redraw) state.widget.redraw();
+    requestAnimationFrame(drawArrows);
+  },
+});
+
 // katex.min.js is a deferred classic script, so it has run before this module executes.
 start();

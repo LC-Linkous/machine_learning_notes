@@ -1,7 +1,10 @@
 // Draws a layered network as SVG and updates it in place as the weights change.
 // Edge colour = sign of the weight, dashed = negative, thickness = size relative to the largest weight.
 
-import { POS, NEG, INK, MUTED } from './palette.js';
+import { POS, NEG, INK, MUTED, SURFACE, PANEL, LINE, tint } from './palette.js';
+
+// Activation and error-signal fills: tints of these fixed blues and oranges over the card colour.
+const BLUE = [37, 99, 235], ORANGE = [234, 88, 12];
 import { formatProb } from '../format.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -65,7 +68,7 @@ export class NetworkView {
           if (showLabels) {
             const mx = (xs[l] + xs[l + 1]) / 2 - 30, my = (ys[l][j] * 0.62 + ys[l + 1][i] * 0.38);
             const g = el('g', {}, gLabels);
-            el('rect', { x: mx - 34, y: my - 11, width: 68, height: 20, rx: 4, fill: '#fff', stroke: '#d4d4d0' }, g);
+            el('rect', { x: mx - 34, y: my - 11, width: 68, height: 20, rx: 4, fill: SURFACE, stroke: LINE }, g);
             const t = el('text', { x: mx, y: my + 4, 'text-anchor': 'middle', 'font-size': 11, 'font-family': 'ui-monospace, Menlo, Consolas, monospace', fill: INK }, g);
             this.edgeLabels.push({ t, l, i, j });
           }
@@ -78,8 +81,8 @@ export class NetworkView {
     this.nodes = sizes.map((n, l) => ys[l].map((y, i) => {
       const isBias = opts.biasNode && l === 0 && i === n;
       const shape = isBias
-        ? el('rect', { x: xs[l] - this.r * 0.85, y: y - this.r * 0.85, width: this.r * 1.7, height: this.r * 1.7, rx: 5, fill: '#f4f4f2', stroke: INK, 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }, gNodes)
-        : el('circle', { cx: xs[l], cy: y, r: this.r, fill: '#fff', stroke: INK, 'stroke-width': 1.5 }, gNodes);
+        ? el('rect', { x: xs[l] - this.r * 0.85, y: y - this.r * 0.85, width: this.r * 1.7, height: this.r * 1.7, rx: 5, fill: PANEL, stroke: INK, 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }, gNodes)
+        : el('circle', { cx: xs[l], cy: y, r: this.r, fill: SURFACE, stroke: INK, 'stroke-width': 1.5 }, gNodes);
       const title = el('title', {}, shape);
       const text = el('text', { x: xs[l], y: y + 4, 'text-anchor': 'middle', 'font-size': this.r >= 16 ? 11 : 9, 'font-family': 'ui-monospace, Menlo, Consolas, monospace', fill: INK }, gText);
       if (isBias) text.textContent = '1';
@@ -151,14 +154,14 @@ export class NetworkView {
     this.nodes.forEach((layer, l) => layer.forEach((n, i) => {
       if (n.isBias) return;
       const bias = l > 0 ? layers[l - 1].b[i] : null;
-      let fill = '#fff', text = '';
+      let fill = SURFACE, text = '';
       if (trace && l <= trace.upTo) {
         const acts = trace.as[l];
         const maxA = Math.max(1e-9, ...acts.map(Math.abs));
         const a = acts[i];
         const t = l === last && this.opts.probOutputs ? a : Math.abs(a) / maxA;
         const mix = 0.06 + 0.5 * t;
-        fill = `rgb(${Math.round(255 - 218 * mix)},${Math.round(255 - 156 * mix)},${Math.round(255 - 20 * mix)})`;
+        fill = tint(BLUE, mix);
         text = l === last && this.opts.probOutputs ? formatProb(a) : fmt(a);
       }
       n.shape.setAttribute('fill', fill);
@@ -209,14 +212,14 @@ export class NetworkView {
     const last = this.nodes.length - 1;
     this.nodes.forEach((layer, l) => layer.forEach((n, i) => {
       if (n.isBias) return;
-      let fill = '#fff', text = '';
+      let fill = SURFACE, text = '';
       if (l === 0) text = fmt(as[0][i]);
       else if (l >= from) {
         const d = deltas[l - 1][i];
         const mix = 0.06 + 0.55 * (Math.abs(d) / maxD);
         fill = d >= 0
-          ? `rgb(${Math.round(255 - 218 * mix)},${Math.round(255 - 156 * mix)},${Math.round(255 - 20 * mix)})`
-          : `rgb(${Math.round(255 - 21 * mix)},${Math.round(255 - 167 * mix)},${Math.round(255 - 243 * mix)})`;
+          ? tint(BLUE, mix)
+          : tint(ORANGE, mix);
         text = fmtSmall(d);
       }
       n.shape.setAttribute('fill', fill);

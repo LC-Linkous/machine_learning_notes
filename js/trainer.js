@@ -10,7 +10,8 @@ import { KNN } from './models/knn.js';
 import { NetworkView } from './viz/network.js';
 import { Plot2D } from './viz/plot2d.js';
 import { drawLossChart } from './viz/charts.js';
-import { CLASS_COLORS, markerSvg } from './viz/palette.js';
+import { CLASS_COLORS, markerSvg, paletteTheme, setPaletteTheme } from './viz/palette.js';
+import { registerPage } from './site.js';
 import { parseParams, buildQuery } from './params.js';
 import { formatProb, formatLoss, formatAccuracy } from './format.js';
 import { generateCsv, GENERATORS } from './generate.js';
@@ -937,7 +938,7 @@ function renderConfusion(m) {
     row.forEach((c, j) => {
       const td = make('td', { cls: i === j ? 'diag' : '', text: String(c), attrs: { title: `${c} rows of ${names[i]} predicted as ${names[j]}` } });
       const share = c / total;
-      td.style.background = i === j ? `rgba(21,128,61,${(0.08 + 0.35 * share).toFixed(2)})` : c ? `rgba(185,28,28,${(0.08 + 0.4 * share).toFixed(2)})` : '#fafaf8';
+      td.style.background = i === j ? `rgba(21,128,61,${(0.08 + 0.35 * share).toFixed(2)})` : c ? `rgba(185,28,28,${(0.08 + 0.4 * share).toFixed(2)})` : 'var(--panel)';
       tr.appendChild(td);
     });
     body.appendChild(tr);
@@ -1059,7 +1060,7 @@ function renderPredictBox(x) {
       const range = 3, toPct = (v) => ((Math.max(-range, Math.min(range, v)) + range) / (2 * range)) * 100;
       const gauge = make('div', { cls: 'gauge', attrs: { role: 'img', 'aria-label': `Score ${s[0].toFixed(2)} on a scale from −3 to +3; the margin runs from −1 to +1` } });
       const track = make('div', { cls: 'track' }, [make('span'), make('span')]);
-      track.children[0].style.background = '#fce9dc'; track.children[1].style.background = '#dce6fb';
+      track.children[0].style.background = 'var(--neg-soft)'; track.children[1].style.background = 'var(--pos-soft)';
       const margin = make('div', { cls: 'margin' });
       margin.style.left = `${toPct(-1)}%`; margin.style.width = `${toPct(1) - toPct(-1)}%`;
       const needle = make('div', { cls: 'needle' });
@@ -1370,16 +1371,37 @@ function exportTitle() {
 }
 async function save(kind) {
   const msg = $('save-msg');
+  // Saved images are always light, for slides and handouts. In dark mode the page redraws in the
+  // light palette, the image is captured (synchronously: the drawing happens before the first
+  // await inside the export helpers), and the page redraws dark again before the next paint.
+  const dark = paletteTheme === 'dark';
+  let job;
   try {
-    if (kind === 'plot') downloadBlob(await canvasToPng(plot.canvas, { title: exportTitle(), legend: S.ds ? S.ds.classes : null }), 'model-trainer-plot.png');
-    else if (kind === 'loss') downloadBlob(await canvasToPng($('loss-chart'), { title: `Loss over time · ${exportTitle()}` }), 'model-trainer-loss.png');
-    else if (kind === 'net-svg') downloadBlob(svgToSvgBlob($('network')), 'model-trainer-network.svg');
-    else if (kind === 'net-png') downloadBlob(await svgToPng($('network')), 'model-trainer-network.png');
+    if (dark) { setPaletteTheme('light'); repaint(); }
+    if (kind === 'plot') job = canvasToPng(plot.canvas, { title: exportTitle(), legend: S.ds ? S.ds.classes : null }).then((b) => downloadBlob(b, 'model-trainer-plot.png'));
+    else if (kind === 'loss') job = canvasToPng($('loss-chart'), { title: `Loss over time · ${exportTitle()}` }).then((b) => downloadBlob(b, 'model-trainer-loss.png'));
+    else if (kind === 'net-svg') { downloadBlob(svgToSvgBlob($('network')), 'model-trainer-network.svg'); job = Promise.resolve(); }
+    else if (kind === 'net-png') job = svgToPng($('network')).then((b) => downloadBlob(b, 'model-trainer-network.png'));
+  } catch (err) {
+    job = Promise.reject(err);
+  } finally {
+    if (dark) { setPaletteTheme('dark'); repaint(); }
+  }
+  try {
+    await job;
     msg.textContent = 'Saved.';
   } catch (err) {
     msg.textContent = `Could not save: ${err.message}`;
   }
   setTimeout(() => { msg.textContent = ''; }, 3000);
+}
+
+/** Redraw everything drawn with palette colours (after a theme change, and around saving). */
+function repaint() {
+  drawSeg.querySelectorAll('button').forEach((b, i) => b.firstChild.replaceWith(markerSvg(i)));
+  if (!S.ready || !S.model) return;
+  if (!S.draw.active) { buildNetwork(); renderLegend(); }
+  render();
 }
 $('save-plot').addEventListener('click', () => save('plot'));
 $('save-loss').addEventListener('click', () => save('loss'));
@@ -1491,6 +1513,21 @@ $('btn-copy-link').addEventListener('click', async () => {
     out.textContent = url.href;
   }
   if (!document.querySelector('.preset[data-preset][aria-current="true"]') && !S.generated) out.textContent += ' (Your own pasted data is not part of the link.)';
+});
+
+// ---------------------------------------------------------------- top bar (js/site.js)
+registerPage({
+  shareUrl: () => {
+    const url = new URL(window.location.href);
+    url.search = currentQuery();
+    url.hash = '';
+    return url.href;
+  },
+  shareNote: () => (!document.querySelector('.preset[data-preset][aria-current="true"]') && !S.generated ? '(your own pasted data is not part of the link)' : ''),
+  // Back to the default settings and the default preset. A fresh load is the only way to be sure
+  // every control, the worker and any pasted data are back to their starting state.
+  reset: () => window.location.assign(window.location.pathname),
+  onTheme: repaint,
 });
 
 trainer.useWorker = parseParams(window.location.search).values.worker !== false;

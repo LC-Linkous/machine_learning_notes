@@ -46,7 +46,7 @@ test('site JavaScript never uses HTML-string or eval-style APIs', () => {
   assert.deepEqual(hits, []);
 });
 
-for (const page of ['trainer.html', 'notes.html', 'index.html']) {
+for (const page of ['trainer.html', 'notes.html', 'index.html', 'about.html']) {
   test(`${page} has a strict Content Security Policy`, () => {
     const html = readFileSync(join(ROOT, page), 'utf8');
     const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);

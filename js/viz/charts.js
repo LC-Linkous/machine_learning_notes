@@ -1,6 +1,6 @@
 // Loss-over-time line chart on a canvas: solid line for train, dashed for test.
 
-import { INK, MUTED } from './palette.js';
+import { INK, MUTED, LINE, POS } from './palette.js';
 
 export function drawLossChart(canvas, train, test, maxEpochs, marker = null, extra = null) {
   const ctx = canvas.getContext('2d');
@@ -17,7 +17,7 @@ export function drawLossChart(canvas, train, test, maxEpochs, marker = null, ext
   const yMax = all.length ? Math.max(...all) * 1.05 || 1 : 1;
   const xMax = Math.max(maxEpochs, train.length - 1, 1);
 
-  ctx.strokeStyle = '#d4d4d0'; ctx.lineWidth = 1;
+  ctx.strokeStyle = LINE; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(L, T); ctx.lineTo(L, T + h); ctx.lineTo(L + w, T + h); ctx.stroke();
   ctx.fillStyle = MUTED; ctx.font = '10px system-ui, sans-serif';
   ctx.textAlign = 'right';
@@ -43,7 +43,7 @@ export function drawLossChart(canvas, train, test, maxEpochs, marker = null, ext
   if (marker != null) {
     // replay position
     const x = L + (marker / xMax) * w;
-    ctx.save(); ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.5;
+    ctx.save(); ctx.strokeStyle = POS; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + h); ctx.stroke(); ctx.restore();
   }
 }

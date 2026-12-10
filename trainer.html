@@ -7,8 +7,10 @@
 <meta name="description" content="Watch a neural network, logistic regression, linear SVM or KNN learn from your own data, right in the browser.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="js/theme-init.js"></script>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/trainer.css">
+<script type="module" src="js/site.js"></script>
 <script type="module" src="js/trainer.js"></script>
 </head>
 <body>
@@ -22,7 +24,15 @@
       <h1>Model Trainer</h1>
       <p class="subtitle">Watch a model learn your data</p>
     </div>
-    <nav class="header-nav"><a href="notes.html">Notes</a><a href="#how">How it works</a><a href="https://github.com/LC-Linkous/machine_learning_notes">GitHub</a></nav>
+    <nav class="header-nav"><a href="notes.html">Notes</a><a href="#how">How it works</a></nav>
+    <div class="topbar-actions">
+      <button type="button" class="btn sm quiet needs-js" id="theme-btn" aria-pressed="false">Dark mode</button>
+      <button type="button" class="btn sm quiet needs-js" id="reset-btn" title="Put this page back to its default settings" hidden>Reset page</button>
+      <button type="button" class="btn sm needs-js" id="share-btn" title="Copy a link that reproduces this exact view">Share link</button>
+      <a class="btn sm quiet" id="report-btn" href="https://github.com/LC-Linkous/machine_learning_notes/issues/new/choose" target="_blank" rel="noopener" title="Open a bug report with this view's share link filled in">Report a problem</a>
+      <a class="btn sm quiet" href="https://github.com/LC-Linkous/machine_learning_notes" target="_blank" rel="noopener">Source</a>
+      <a class="btn sm quiet" href="about.html">About</a>
+    </div>
   </div>
 </header>
 

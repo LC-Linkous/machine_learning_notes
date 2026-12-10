@@ -1,7 +1,7 @@
 // 2D scatter plot on a canvas with optional decision-region shading and overlays
 // (boundary lines, margin lines, support-vector rings, KNN neighbour lines, the predicted point).
 
-import { CLASS_COLORS, SHAPES, INK, drawMarker, hexToRgb } from './palette.js';
+import { CLASS_COLORS, SHAPES, INK, SURFACE, PANEL, GRID, LABEL, POS, drawMarker, hexToRgb } from './palette.js';
 
 export class Plot2D {
   constructor(canvas) {
@@ -54,6 +54,7 @@ export class Plot2D {
     const d = this.domain;
     const rgb = CLASS_COLORS.map(hexToRgb);
     const floor = 1 / nClasses;
+    const [R0, G0, B0] = hexToRgb(SURFACE);
     const grid = nClasses === 2 ? new Float32Array(n * n) : null;
     for (let r = 0; r < n; r++) {
       const v = d.y1 - ((r + 0.5) / n) * (d.y1 - d.y0);
@@ -67,9 +68,9 @@ export class Plot2D {
         const a = 0.1 + 0.32 * conf;
         const [R, G, B] = rgb[k % rgb.length];
         const o = (r * n + col) * 4;
-        img.data[o] = Math.round(255 * (1 - a) + R * a);
-        img.data[o + 1] = Math.round(255 * (1 - a) + G * a);
-        img.data[o + 2] = Math.round(255 * (1 - a) + B * a);
+        img.data[o] = Math.round(R0 * (1 - a) + R * a);
+        img.data[o + 1] = Math.round(G0 * (1 - a) + G * a);
+        img.data[o + 2] = Math.round(B0 * (1 - a) + B * a);
         img.data[o + 3] = 255;
       }
     }
@@ -141,12 +142,12 @@ export class Plot2D {
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(this.shadeCanvas, 0, 0, this.w, this.h);
     } else {
-      ctx.fillStyle = '#fafaf8';
+      ctx.fillStyle = PANEL;
       ctx.fillRect(0, 0, this.w, this.h);
     }
 
     // Axes through zero when visible.
-    ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+    ctx.strokeStyle = GRID;
     ctx.lineWidth = 1;
     const d = this.domain;
     if (d.x0 < 0 && d.x1 > 0) { ctx.beginPath(); ctx.moveTo(this.sx(0), 0); ctx.lineTo(this.sx(0), this.h); ctx.stroke(); }
@@ -176,8 +177,9 @@ export class Plot2D {
       ctx.save();
       const rx = Math.abs(this.sx(overlays.query.x + overlays.radius) - this.sx(overlays.query.x));
       const ry = Math.abs(this.sy(overlays.query.y + overlays.radius) - this.sy(overlays.query.y));
-      ctx.setLineDash([5, 4]); ctx.strokeStyle = INK; ctx.fillStyle = 'rgba(37,99,235,0.06)';
-      ctx.beginPath(); ctx.ellipse(this.sx(overlays.query.x), this.sy(overlays.query.y), rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = INK; ctx.fillStyle = POS;
+      ctx.beginPath(); ctx.ellipse(this.sx(overlays.query.x), this.sy(overlays.query.y), rx, ry, 0, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.06; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
       ctx.restore();
     }
     if (overlays.query && overlays.neighbors) {
@@ -212,7 +214,7 @@ export class Plot2D {
     if (overlays.query) this.star(this.sx(overlays.query.x), this.sy(overlays.query.y), 9);
 
     if (overlays.labels) {
-      ctx.save(); ctx.fillStyle = 'rgba(30,30,30,0.75)'; ctx.font = '11px system-ui, sans-serif';
+      ctx.save(); ctx.fillStyle = LABEL; ctx.font = '11px system-ui, sans-serif';
       ctx.textAlign = 'right'; ctx.fillText(overlays.labels.x, this.w - 6, this.h - 6);
       ctx.textAlign = 'left'; ctx.fillText(overlays.labels.y, 6, 14);
       ctx.restore();
@@ -227,7 +229,7 @@ export class Plot2D {
       const a = -Math.PI / 2 + (i * Math.PI) / 5;
       ctx[i ? 'lineTo' : 'moveTo'](x + rr * Math.cos(a), y + rr * Math.sin(a));
     }
-    ctx.closePath(); ctx.fillStyle = INK; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke();
+    ctx.closePath(); ctx.fillStyle = INK; ctx.strokeStyle = SURFACE; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke();
     ctx.restore();
   }
 }

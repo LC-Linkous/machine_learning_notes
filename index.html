@@ -7,8 +7,10 @@
 <meta name="description" content="Course notes and interactive tools for machine learning.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="js/theme-init.js"></script>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/index.css">
+<script type="module" src="js/site.js"></script>
 </head>
 <body>
 <header class="site-header">
@@ -17,7 +19,14 @@
       <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="5" cy="9" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="14" cy="6" r="3"/><circle cx="14" cy="14" r="3"/><circle cx="14" cy="22" r="3"/><circle cx="23" cy="14" r="3"/><path d="M8 9l3-2M8 9l3 4M8 19l3-4M8 19l3 2M17 6l3 7M17 14h3M17 22l3-7"/></svg>
       <span>Machine Learning Notes</span>
     </span>
-    <nav class="header-nav"><a href="notes.html">Topic map</a><a href="trainer.html">Model Trainer</a><a href="https://github.com/LC-Linkous/machine_learning_notes">GitHub</a></nav>
+    <nav class="header-nav"><a href="notes.html">Topic map</a><a href="trainer.html">Model Trainer</a></nav>
+    <div class="topbar-actions">
+      <button type="button" class="btn sm quiet needs-js" id="theme-btn" aria-pressed="false">Dark mode</button>
+      <button type="button" class="btn sm needs-js" id="share-btn" title="Copy a link that reproduces this exact view">Share link</button>
+      <a class="btn sm quiet" id="report-btn" href="https://github.com/LC-Linkous/machine_learning_notes/issues/new/choose" target="_blank" rel="noopener" title="Open a bug report with this view's share link filled in">Report a problem</a>
+      <a class="btn sm quiet" href="https://github.com/LC-Linkous/machine_learning_notes" target="_blank" rel="noopener">Source</a>
+      <a class="btn sm quiet" href="about.html">About</a>
+    </div>
   </div>
 </header>
 <main class="wrap home">

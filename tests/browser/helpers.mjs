@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 
 /** Scripts the site itself loads. Any other script element is treated as injected. */
-const OWN_SCRIPTS = ['/js/trainer.js', '/js/notes.js', '/vendor/katex/katex.min.js'];
+const OWN_SCRIPTS = ['/js/trainer.js', '/js/notes.js', '/js/site.js', '/js/theme-init.js', '/vendor/katex/katex.min.js'];
 
 export async function setupPage(browser, serverUrl) {
   const events = { dialogs: [], csp: [], errors: [] };

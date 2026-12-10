@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About · Machine Learning Notes</title>
+<meta name="description" content="What the Machine Learning Notes site is, how its pages work, sharing links, privacy, and how to report a problem.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="js/theme-init.js"></script>
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/site.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="index.html">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="5" cy="9" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="14" cy="6" r="3"/><circle cx="14" cy="14" r="3"/><circle cx="14" cy="22" r="3"/><circle cx="23" cy="14" r="3"/><path d="M8 9l3-2M8 9l3 4M8 19l3-4M8 19l3 2M17 6l3 7M17 14h3M17 22l3-7"/></svg>
+      <span>Machine Learning Notes</span>
+    </a>
+    <nav class="header-nav"><a href="notes.html">Topic map</a><a href="trainer.html">Model Trainer</a></nav>
+    <div class="topbar-actions">
+      <button type="button" class="btn sm quiet needs-js" id="theme-btn" aria-pressed="false">Dark mode</button>
+      <button type="button" class="btn sm needs-js" id="share-btn" title="Copy a link that reproduces this exact view">Share link</button>
+      <a class="btn sm quiet" id="report-btn" href="https://github.com/LC-Linkous/machine_learning_notes/issues/new/choose" target="_blank" rel="noopener" title="Open a bug report with this view's share link filled in">Report a problem</a>
+      <a class="btn sm quiet" href="https://github.com/LC-Linkous/machine_learning_notes" target="_blank" rel="noopener">Source</a>
+      <a class="btn sm quiet" href="about.html" aria-current="page">About</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap about">
+  <h1>About</h1>
+  <p class="lead">Course notes and hands-on tools from the machine learning material I teach. Everything runs in your browser: there is no server, no account and nothing to install.</p>
+
+  <h2>The pages</h2>
+  <dl>
+    <dt><a href="notes.html">Topic map</a></dt>
+    <dd>Neural networks, backpropagation, SVMs, KNN and more, arranged by what builds on what. Each topic has the key ideas, equations, two quick questions and <strong>Try it</strong> links that open the idea in the Model Trainer. The <strong>Timeline</strong> view runs from least squares (1805) to transformers (2017), and <strong>My progress</strong> turns your shaky / okay / solid marks into a printable study list.</dd>
+    <dt><a href="trainer.html">Model Trainer</a></dt>
+    <dd>Load a small dataset (a preset, your own CSV, or points you draw), pick a neural network, logistic regression, an SVM or KNN, and watch it learn. Weights, decision regions, the loss curve and predictions update live; you can step through a forward and backward pass, replay training, and compare all four models on the same split.</dd>
+  </dl>
+
+  <h2>The buttons at the top</h2>
+  <dl>
+    <dt>Dark mode / Light mode</dt>
+    <dd>Switches the theme. Your choice is remembered in this browser; until you choose, the page follows your system setting. Saved images (PNG and SVG) and printouts are always light.</dd>
+    <dt>Reset page</dt>
+    <dd>Puts the page back to its defaults. In the Model Trainer that means the default preset and settings (your pasted data is cleared). On the topic map it closes the open topic and returns to the map; your marks are kept.</dd>
+    <dt>Share link</dt>
+    <dd>Copies a link that reopens this view. In the Model Trainer the link carries the preset and every model setting, and runs are repeatable from the seed, so whoever opens it sees the same thing. Data you pasted or uploaded is never put in a link. On the topic map the link opens the current topic or view.</dd>
+    <dt>Report a problem</dt>
+    <dd>Opens a bug report on GitHub with this view&rsquo;s share link and your browser already filled in. A GitHub account is needed to submit it. Corrections to the notes, dataset suggestions and feature ideas have their own forms on the <a href="https://github.com/LC-Linkous/machine_learning_notes/issues/new/choose" target="_blank" rel="noopener">new issue page</a>.</dd>
+    <dt>Source</dt>
+    <dd>The code on GitHub. The site is plain HTML, CSS and JavaScript with no build step; the models are written by hand so the code matches what the page shows.</dd>
+  </dl>
+
+  <h2>Your data and privacy</h2>
+  <ul>
+    <li>Nothing you paste, upload, draw or mark is sent anywhere. It stays in this browser tab.</li>
+    <li>Your topic marks and your theme choice are saved in this browser&rsquo;s local storage only. A <strong>progress code</strong> in My progress lets you carry your marks to another computer.</li>
+    <li>Pasted data is treated as plain text: features must be ordinary numbers, rows that are not are skipped and listed, and the pages run under a strict Content Security Policy that blocks inline and third-party scripts.</li>
+  </ul>
+
+  <h2>Running it yourself</h2>
+  <p>The pages use ES modules and load presets with <code>fetch</code>, so serve the folder over HTTP rather than opening the files directly, for example with <code>python -m http.server 8000</code>. The README in the <a href="https://github.com/LC-Linkous/machine_learning_notes" target="_blank" rel="noopener">repository</a> covers the test suite, the settings a link can carry, and how to add topics and preset datasets.</p>
+
+  <h2>Credits and license</h2>
+  <p>Equations are drawn with <a href="https://katex.org" target="_blank" rel="noopener">KaTeX</a> (MIT), copied into the site so pages load nothing from elsewhere. The site is licensed under GPL-2.0.</p>
+</main>
+<footer class="wrap footer small">Part of <a href="index.html">Machine Learning Notes</a> · GPL-2.0 · <a href="https://github.com/LC-Linkous/machine_learning_notes">Source on GitHub</a></footer>
+</body>
+</html>

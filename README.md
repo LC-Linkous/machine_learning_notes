@@ -4,6 +4,7 @@ Notes and interactive tools for the machine learning material I teach. The site 
 
 ## Table of contents
 
+- [Top bar](#top-bar)
 - [Topic map](#topic-map)
 - [Model Trainer](#model-trainer)
 - [Repo layout](#repo-layout)
@@ -15,6 +16,20 @@ Notes and interactive tools for the machine learning material I teach. The site 
 - [Hosting](#hosting)
 - [Third-party code](#third-party-code)
 - [License](#license)
+
+## Top bar
+
+Every page has the same actions at the top right, wired by `js/site.js`:
+
+| Action | What it does |
+| --- | --- |
+| **Dark mode / Light mode** | Switches the theme. The choice is saved in this browser (`ml-notes-theme` in local storage), never in a link; with no choice the system setting decides. `js/theme-init.js` sets the theme in `<head>` before the first paint, so dark visits don't flash white. Plots, the network diagram and the topic widgets redraw in theme colours (`js/viz/palette.js`); saved PNG/SVG files and printouts are always light. |
+| **Reset page** | Trainer: reloads `trainer.html` with no settings (default preset, cleared pasted data). Topic map: closes the topic and returns to the Map view; marks are kept. Not shown on the landing and About pages. |
+| **Share link** | Copies a link that reopens this view. Trainer: the same settings as **Copy link to these settings** (pasted data is never included). Topic map: the open topic or view as a hash (`#backprop`, `#timeline`). |
+| **Report a problem** | Opens the bug form with the share link and browser filled in (`?template=bug_report.yml&share_link=…&browser=…`). |
+| **Source** / **About** | The repository, and `about.html` (what each page does, the top bar, privacy). |
+
+A page with its own state calls `registerPage({ shareUrl, shareNote, reset, onTheme })` from `js/site.js`; pages that don't register share their plain address.
 
 ## Topic map
 
@@ -101,6 +116,7 @@ The plot has two axes. With more than two features, tick exactly two feature che
 
 ```
 index.html              landing page
+about.html              about the site, the top bar, privacy
 notes.html              topic map, timeline and progress
 trainer.html            Model Trainer
 favicon.svg
@@ -115,6 +131,8 @@ js/
   params.js             trainer settings in the address (whitelist)
   format.js             probability, loss and accuracy formatting
   generate.js           generated versions of the 2-feature presets
+  theme-init.js         sets the light / dark theme before the first paint
+  site.js               top-bar actions shared by every page
   notes.js              topic map page
   widgets.js            interactive plots in topic cards
   progress-code.js      progress codes (encode and strict decode)
@@ -130,7 +148,7 @@ js/
     network.js          network diagram (SVG)
     plot2d.js           scatter plot and decision regions (canvas)
     charts.js           loss chart
-    palette.js          class colours and marker shapes
+    palette.js          class colours, marker shapes, light / dark drawing colours
     export.js           saving PNG and SVG files
 data/                   preset CSV files
 notes/
@@ -206,6 +224,7 @@ What they cover:
 - **`tests/browser/sanitize.test.mjs`:** pastes and uploads CSV files whose column names, labels and cells are script, `<img onerror>`, `<svg onload>`, `<iframe srcdoc>`, `javascript:` and template payloads, then goes through every view (table, all four models, training, Predict, PCA, axes, label change). After each step it checks that no payload ran, no dialog opened, the CSP blocked nothing, no external request was made, and no script, iframe, image or `on…` attribute appeared in the page. It also checks binary and oversized uploads are refused, and that the CSP itself blocks inline script.
 - **`tests/browser/predict.test.mjs`:** clicks Predict 20 times for six preset/model pairs and checks each card against the CSV file: the values shown are the ones on the named line, the actual label is that line's label, the highlighted bar is the predicted class, and the verdict says Correct exactly when they match. On XOR it also checks each label against the XOR rule.
 - **`tests/browser/interact.test.mjs`:** the backward pass (steps, gradient sizes, changing the true label), clicking the plot to predict, replay, and drawing points that then load through the CSV checks.
+- **`tests/browser/topbar.test.mjs`:** every top-bar action on every page; the theme toggle (switching, remembered across pages, following the system setting until chosen); the trainer redrawing dark, saving light files from dark mode, its share link and Reset; the topic map's share link and Reset (marks kept).
 - **`tests/browser/evaluate.test.mjs`:** the confusion matrix adds up to the row counts and matches the accuracy, the comparison table, early stopping (stops after exactly *patience* epochs without improvement), the Generate button, and the RBF kernel on Circles.
 - **`tests/browser/worker-export.test.mjs`:** the worker and on-page training give identical results (neural net, RBF SVM, and early stopping), and the Save buttons produce valid PNG and SVG files, with hostile column names and labels escaped as text in the SVG.
 - **`tests/browser/notes.test.mjs`:** opens every topic and checks its equations render; checks the timeline, progress view and saved marks; checks that a hostile page hash or hostile saved marks are ignored; follows sample Try it links and checks the trainer picks up their settings; loads the trainer with hostile addresses and checks it falls back to defaults with nothing run; and checks **Copy link to these settings** round-trips. It also answers self-check questions and applies the suggested mark, checks predict-before prompts hide the link until answered, drives both widgets, and round-trips a progress code while refusing a hostile one.

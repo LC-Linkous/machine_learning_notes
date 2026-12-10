@@ -7,10 +7,12 @@
 <meta name="description" content="An interactive map of machine learning topics with equations, a history timeline, and links that open each idea in the Model Trainer.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script src="js/theme-init.js"></script>
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/notes.css">
 <script src="vendor/katex/katex.min.js" defer></script>
+<script type="module" src="js/site.js"></script>
 <script type="module" src="js/notes.js"></script>
 </head>
 <body>
@@ -24,7 +26,15 @@
       <h1>Topic map</h1>
       <p class="subtitle">Click a topic for the key ideas, equations and a live demo</p>
     </div>
-    <nav class="header-nav"><a href="trainer.html">Model Trainer</a><a href="https://github.com/LC-Linkous/machine_learning_notes">GitHub</a></nav>
+    <nav class="header-nav"><a href="trainer.html">Model Trainer</a></nav>
+    <div class="topbar-actions">
+      <button type="button" class="btn sm quiet needs-js" id="theme-btn" aria-pressed="false">Dark mode</button>
+      <button type="button" class="btn sm quiet needs-js" id="reset-btn" title="Put this page back to its default settings" hidden>Reset page</button>
+      <button type="button" class="btn sm needs-js" id="share-btn" title="Copy a link that reproduces this exact view">Share link</button>
+      <a class="btn sm quiet" id="report-btn" href="https://github.com/LC-Linkous/machine_learning_notes/issues/new/choose" target="_blank" rel="noopener" title="Open a bug report with this view's share link filled in">Report a problem</a>
+      <a class="btn sm quiet" href="https://github.com/LC-Linkous/machine_learning_notes" target="_blank" rel="noopener">Source</a>
+      <a class="btn sm quiet" href="about.html">About</a>
+    </div>
   </div>
 </header>
 

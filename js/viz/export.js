@@ -2,6 +2,9 @@
 
 import { CLASS_COLORS, SHAPES, INK, MUTED, drawMarker } from './palette.js';
 
+// Saved files are always light (white card, dark text) so they print and sit on slides cleanly;
+// the trainer switches the palette to light while it captures (see save() in js/trainer.js).
+
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

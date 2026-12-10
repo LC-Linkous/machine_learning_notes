@@ -1,6 +1,12 @@
 // Small interactive plots inside topic cards. Built with DOM calls and a canvas; no HTML strings.
 
-const NS_COLORS = { ink: '#1e1e1e', muted: '#5f5f5a', pos: '#2563eb', neg: '#ea580c', grid: 'rgba(0,0,0,0.08)' };
+import * as P from './viz/palette.js';
+
+// Read at draw time so the plots follow the light / dark theme (each widget exposes redraw()).
+const NS_COLORS = {
+  get ink() { return P.INK; }, get muted() { return P.MUTED; }, get pos() { return P.POS; }, get neg() { return P.NEG; },
+  get grid() { return P.GRID; }, get panel() { return P.PANEL; },
+};
 
 function el(tag, attrs = {}, children = []) {
   const e = document.createElement(tag);
@@ -103,13 +109,14 @@ function gradientDescentWidget() {
     const x0 = -2.2, x1 = 2.2, y0 = -1.1, y1 = 1.1;
     const sx = (x) => ((x - x0) / (x1 - x0)) * w, sy = (y) => h - ((y - y0) / (y1 - y0)) * h;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#fafaf8'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = NS_COLORS.panel; ctx.fillRect(0, 0, w, h);
     // contour ellipses
-    ctx.strokeStyle = 'rgba(37,99,235,0.35)'; ctx.lineWidth = 1;
+    ctx.save(); ctx.strokeStyle = NS_COLORS.pos; ctx.globalAlpha = 0.4; ctx.lineWidth = 1;
     for (const c of [0.1, 0.3, 0.6, 1, 1.6, 2.4, 3.4, 4.6]) {
       const rx = Math.sqrt(2 * c), ry = Math.sqrt(2 * c / 10);
       ctx.beginPath(); ctx.ellipse(sx(0), sy(0), (rx / (x1 - x0)) * w, (ry / (y1 - y0)) * h, 0, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.restore();
     ctx.fillStyle = NS_COLORS.ink; ctx.beginPath(); ctx.arc(sx(0), sy(0), 3, 0, Math.PI * 2); ctx.fill();
     // path
     ctx.strokeStyle = NS_COLORS.neg; ctx.lineWidth = 2; ctx.beginPath();

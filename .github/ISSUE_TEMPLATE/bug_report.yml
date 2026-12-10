@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting this.
+        Thanks for reporting this. If you came here from **Report a problem** on the site, the share link and your browser are already filled in below.
 
         **Security problems** (for example, data you uploaded making the page run code) should not go here. Please use [private vulnerability reporting](https://github.com/LC-Linkous/machine_learning_notes/security/advisories/new) instead.
 
@@ -18,10 +18,18 @@ body:
         - Model Trainer (trainer.html)
         - Topic map (notes.html)
         - Landing page (index.html)
+        - About page (about.html)
         - Course notes
         - Other
     validations:
       required: true
+
+  - type: input
+    id: share_link
+    attributes:
+      label: Share link
+      description: Filled in for you when you use "Report a problem" at the top of the page. Otherwise press "Share link" there and paste it here. It reopens the page with your settings (pasted data is not included).
+      placeholder: https://lc-linkous.github.io/machine_learning_notes/trainer.html?preset=spiral&model=nn&...
 
   - type: textarea
     id: what-happened
